@@ -2,9 +2,12 @@ import express from "express";
 import cookieParser from "cookie-parser";
 
 import { prisma } from "./config/database";
+import { errorMiddleware } from "./middlewares/error.middleware";
+
 import authRoutes from "./routes/auth.routes";
 import dashboardRoutes from "./routes/dashboard.routes";
-import { errorMiddleware } from "./middlewares/error.middleware";
+import eventRoutes from "./routes/event.routes";
+
 
 const app = express();
 
@@ -17,6 +20,7 @@ app.use(cookieParser());
 // API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/events", eventRoutes);
 
 // Root endpoint
 app.get("/", (_req, res) => {
