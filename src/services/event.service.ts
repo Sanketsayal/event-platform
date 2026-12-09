@@ -1,6 +1,7 @@
 
 import { prisma } from "../config/database";
 import { createEventSchema } from "../validators/event.validator";
+import type { UpdateEventInput } from "../validators/event.validator";
 
 type CreateEventInput = ReturnType<
   typeof createEventSchema.parse
@@ -137,3 +138,98 @@ export const getOrganizationEventById = async (
     },
   });
 };
+
+
+export const updateOrganizationEvent = async (
+  organizationId: string,
+  eventId: string,
+  data: UpdateEventInput
+) => {
+  const existingEvent = await prisma.event.findFirst({
+    where: {
+      id: eventId,
+      organizationId,
+    },
+  });
+
+  if (!existingEvent) {
+    return null;
+  }
+
+  const startDate = data.startDate ?? existingEvent.startDate;
+  const endDate = data.endDate ?? existingEvent.endDate;
+
+  if (endDate <= startDate) {
+    throw new Error("End date must be after start date");
+  }
+
+  const isOnline = data.isOnline ?? existingEvent.isOnline;
+  const venue = data.venue !== undefined
+    ? data.venue
+    : existingEvent.venue;
+
+  if (!isOnline && !venue?.trim()) {
+    throw new Error("Venue is required for in-person events");
+  }
+
+  return prisma.event.update({
+    where: {
+      id: eventId,
+    },
+    data: {
+      ...data,
+      venue: isOnline ? null : venue,
+    },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      slug: true,
+      startDate: true,
+      endDate: true,
+      timezone: true,
+      venue: true,
+      isOnline: true,
+      status: true,
+      updatedAt: true,
+    },
+  });
+};
+
+export const deleteOrganizationEvent = async (
+  organizationId: string,
+  eventId: string
+) => {
+  const existingEvent = await prisma.event.findFirst({
+    where: {
+      id: eventId,
+      organizationId,
+    },
+    include: {
+      _count: {
+        select: {
+          registrations: true,
+        },
+      },
+    },
+  });
+
+  if (!existingEvent) {
+    return null;
+  }
+
+  if (existingEvent._count.registrations > 0) {
+    throw new Error(
+      "Cannot delete an event that has registrations"
+    );
+  }
+
+  await prisma.event.delete({
+    where: {
+      id: eventId,
+    },
+  });
+
+  return true;
+};
+

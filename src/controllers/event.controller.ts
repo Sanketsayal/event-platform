@@ -1,11 +1,13 @@
 import type { Request, Response, NextFunction } from "express";
 
-import { createEventSchema } from "../validators/event.validator";
+import { createEventSchema, updateEventSchema } from "../validators/event.validator";
 
 import {
   createEvent,
   getOrganizationEvents,
   getOrganizationEventById,
+  updateOrganizationEvent,
+  deleteOrganizationEvent,
 } from "../services/event.service";
 
 const allowedStatuses = [
@@ -126,6 +128,88 @@ export const getEventByIdController = async (
     res.status(200).json({
       message: "Event retrieved successfully",
       data: event,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateEventController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const eventId = req.params.eventId;
+
+    if (typeof eventId !== "string" || !eventId.trim()) {
+      res.status(400).json({
+        message: "Invalid event ID",
+      });
+      return;
+    }
+
+    const validation = updateEventSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      res.status(400).json({
+        message: "Validation failed",
+        errors: validation.error.flatten(),
+      });
+      return;
+    }
+
+    const event = await updateOrganizationEvent(
+      req.user!.organizationId,
+      eventId,
+      validation.data,
+    );
+
+    if (!event) {
+      res.status(404).json({
+        message: "Event not found",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      message: "Event updated successfully",
+      data: event,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteEventController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const eventId = req.params.eventId;
+
+    if (typeof eventId !== "string" || !eventId.trim()) {
+      res.status(400).json({
+        message: "Invalid event ID",
+      });
+      return;
+    }
+
+    const deleted = await deleteOrganizationEvent(
+      req.user!.organizationId,
+      eventId,
+    );
+
+    if (!deleted) {
+      res.status(404).json({
+        message: "Event not found",
+      });
+      return;
+    }
+
+    res.status(200).json({
+      message: "Event deleted successfully",
     });
   } catch (error) {
     next(error);
