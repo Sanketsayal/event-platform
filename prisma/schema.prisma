@@ -1,0 +1,191 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users  User[]
+  events Event[]
+}
+
+model User {
+  id             String           @id @default(uuid())
+  name           String
+  email          String           @unique
+  passwordHash   String
+  role           OrganizationRole @default(OWNER)
+  organizationId String
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId])
+}
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+model Event {
+  id             String @id @default(uuid())
+  organizationId String
+
+  title       String
+  description String?
+  slug        String  @unique
+
+  startDate DateTime
+  endDate   DateTime
+  timezone  String   @default("Asia/Kolkata")
+
+  venue            String?
+  isOnline         Boolean           @default(false)
+  registrationForm RegistrationForm?
+
+  status EventStatus @default(DRAFT)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticketCategories TicketCategory[]
+  registrations    Registration[]
+  landingPage      LandingPage?
+
+  @@index([organizationId, status])
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum FormFieldType {
+  TEXT
+  TEXTAREA
+  EMAIL
+  PHONE
+  NUMBER
+  SELECT
+  RADIO
+  CHECKBOX
+  DATE
+}
+
+enum RegistrationStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model RegistrationForm {
+  id        String   @id @default(uuid())
+  eventId   String   @unique
+  title     String   @default("Registration Form")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  event  Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  fields FormField[]
+}
+
+model FormField {
+  id       String        @id @default(uuid())
+  formId   String
+  label    String
+  type     FormFieldType
+  required Boolean       @default(false)
+  options  Json?
+  position Int           @default(0)
+
+  form RegistrationForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  answers RegistrationAnswer[]
+  
+  @@index([formId, position])
+}
+
+model TicketCategory {
+  id          String   @id @default(uuid())
+  eventId     String
+  name        String
+  description String?
+  capacity    Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  event         Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrations Registration[]
+  @@index([eventId])
+}
+
+model Registration {
+  id               String @id @default(uuid())
+  eventId          String
+  ticketCategoryId String
+
+  fullName String
+  email    String
+  phone    String?
+  status   RegistrationStatus @default(CONFIRMED)
+
+  registeredAt DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  event          Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticketCategory TicketCategory       @relation(fields: [ticketCategoryId], references: [id])
+  answers        RegistrationAnswer[]
+
+  @@unique([eventId, email])
+  @@index([ticketCategoryId, status])
+}
+
+model RegistrationAnswer {
+  id             String @id @default(uuid())
+  registrationId String
+  fieldId        String
+  value          Json
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  field        FormField    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@unique([registrationId, fieldId])
+}
+
+model LandingPage {
+  id      String @id @default(uuid())
+  eventId String @unique
+
+  sections Json
+  theme    Json?
+
+  isPublished Boolean   @default(false)
+  publishedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
