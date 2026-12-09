@@ -1,4 +1,3 @@
-
 import type { Request, Response, NextFunction } from "express";
 
 export const errorMiddleware = (
@@ -28,6 +27,13 @@ export const errorMiddleware = (
 
   if (conflictMessages.includes(error.message)) {
     res.status(409).json({
+      message: error.message,
+    });
+    return;
+  }
+
+  if (error.message === "Invalid email or password") {
+    res.status(401).json({
       message: error.message,
     });
     return;

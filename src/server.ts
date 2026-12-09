@@ -1,33 +1,41 @@
-
 import express from "express";
+import cookieParser from "cookie-parser";
+
 import { prisma } from "./config/database";
-import { errorMiddleware } from "./middlewares/error.middleware";
 import authRoutes from "./routes/auth.routes";
+import { errorMiddleware } from "./middlewares/error.middleware";
 
 const app = express();
 
 const PORT = 5000;
 
+// Global middleware
 app.use(express.json());
+app.use(cookieParser());
+
+// API routes
 app.use("/api/auth", authRoutes);
 
-app.get("/", (req, res) => {
+// Root endpoint
+app.get("/", (_req, res) => {
   res.send("Event Platform API is running!");
 });
 
-app.get("/events", (req, res) => {
+// Temporary event endpoints (we'll implement these properly later)
+app.get("/events", (_req, res) => {
   res.json({
     message: "Events retrieved successfully",
-    events: []
+    events: [],
   });
 });
 
-app.post("/events", (req, res) => {
+app.post("/events", (_req, res) => {
   res.json({
-    message: "Event created successfully"
+    message: "Event created successfully",
   });
 });
 
+// Database health check
 app.get("/health/db", async (_req, res) => {
   try {
     const organizationCount = await prisma.organization.count();
@@ -47,8 +55,10 @@ app.get("/health/db", async (_req, res) => {
   }
 });
 
+// Centralized error handler (must be after routes)
 app.use(errorMiddleware);
 
+// Start server
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });

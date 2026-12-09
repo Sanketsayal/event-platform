@@ -1,11 +1,15 @@
-
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../config/database";
 import type { z } from "zod";
-import { registerSchema } from "../validators/auth.validator";
+import {
+  registerSchema,
+  loginSchema,
+} from "../validators/auth.validator";
 
 type RegisterInput = z.infer<typeof registerSchema>;
+type LoginInput = z.infer<typeof loginSchema>;
 
 // Generate a URL-friendly slug from the organization name
 const generateSlug = (name: string): string => {
@@ -17,12 +21,10 @@ const generateSlug = (name: string): string => {
 };
 
 export const registerOrganization = async (input: RegisterInput) => {
-  // Validate bcrypt's maximum input size
   if (Buffer.byteLength(input.password, "utf8") > 72) {
     throw new Error("Password cannot exceed 72 bytes");
   }
 
-  // Check whether the email is already registered
   const existingUser = await prisma.user.findUnique({
     where: {
       email: input.email,
@@ -33,10 +35,8 @@ export const registerOrganization = async (input: RegisterInput) => {
     throw new Error("Email is already registered");
   }
 
-  // Hash the password
   const passwordHash = await bcrypt.hash(input.password, 12);
 
-  // Generate a unique organization slug
   const baseSlug = generateSlug(input.organizationName);
 
   if (!baseSlug) {
@@ -56,7 +56,6 @@ export const registerOrganization = async (input: RegisterInput) => {
     suffix++;
   }
 
-  // Create organization and owner atomically
   try {
     const organization = await prisma.$transaction(async (tx) => {
       return tx.organization.create({
@@ -93,7 +92,6 @@ export const registerOrganization = async (input: RegisterInput) => {
       createdAt: organization.createdAt,
     };
   } catch (error) {
-    // Handle a concurrent duplicate email or slug registration
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
@@ -105,3 +103,63 @@ export const registerOrganization = async (input: RegisterInput) => {
   }
 };
 
+// Authenticate a user and generate a JWT
+export const loginUser = async (input: LoginInput) => {
+  const user = await prisma.user.findUnique({
+    where: {
+      email: input.email,
+    },
+    include: {
+      organization: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+        },
+      },
+    },
+  });
+
+  // Use the same error for unknown email and incorrect password
+  if (!user) {
+    throw new Error("Invalid email or password");
+  }
+
+  const passwordMatches = await bcrypt.compare(
+    input.password,
+    user.passwordHash
+  );
+
+  if (!passwordMatches) {
+    throw new Error("Invalid email or password");
+  }
+
+  const jwtSecret = process.env.JWT_SECRET;
+
+  if (!jwtSecret) {
+    throw new Error("JWT_SECRET is not configured");
+  }
+
+  const token = jwt.sign(
+    {
+      organizationId: user.organizationId,
+      role: user.role,
+    },
+    jwtSecret,
+    {
+      subject: user.id,
+      expiresIn: "1d",
+    }
+  );
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      organization: user.organization,
+    },
+  };
+};
