@@ -9,3 +9,5 @@ src/generated/
 .cursor/
 .devin/
 .windsurf/
+# TypeScript build cache
+*.tsbuildinfo
