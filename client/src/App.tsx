@@ -5,7 +5,12 @@ import {
   Outlet,
   Route,
   Routes,
+  useNavigate,
 } from "react-router-dom";
+
+import { AuthProvider, useAuth } from "./auth/AuthContext";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
 
 const navigation = [
   { label: "Overview", path: "/dashboard", icon: "▦", end: true },
@@ -15,7 +20,29 @@ const navigation = [
   { label: "Settings", path: "/dashboard/settings", icon: "⚙" },
 ];
 
+function ProtectedRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <div className="p-10 text-center">Loading your account...</div>;
+  }
+
+  return user ? <Outlet /> : <Navigate to="/login" replace />;
+}
+
 function DashboardLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 md:flex">
       <aside className="flex w-full flex-col border-r border-slate-200 bg-white md:fixed md:inset-y-0 md:w-64">
@@ -56,16 +83,25 @@ function DashboardLayout() {
 
         <div className="mt-auto border-t border-slate-200 p-4">
           <div className="flex items-center gap-3 rounded-lg bg-slate-50 p-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 font-semibold text-violet-700">
-              O
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-100 font-semibold text-violet-700">
+              {user?.name.charAt(0).toUpperCase()}
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-800">
-                Organization
+                {user?.name}
               </p>
-              <p className="text-xs text-slate-500">Workspace account</p>
+              <p className="truncate text-xs text-slate-500">
+                {user?.organization.name}
+              </p>
             </div>
           </div>
+
+          <button
+            onClick={handleLogout}
+            className="mt-3 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+          >
+            Sign out
+          </button>
         </div>
       </aside>
 
@@ -75,7 +111,7 @@ function DashboardLayout() {
             Event Management Platform
           </p>
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-sm font-semibold text-violet-700">
-            O
+            {user?.name.charAt(0).toUpperCase()}
           </div>
         </header>
 
@@ -181,30 +217,42 @@ function PlaceholderPage({ title }: { title: string }) {
   );
 }
 
-function App() {
+function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
 
-      <Route path="/dashboard" element={<DashboardLayout />}>
-        <Route index element={<OverviewPage />} />
-        <Route path="events" element={<PlaceholderPage title="Events" />} />
-        <Route
-          path="landing-pages"
-          element={<PlaceholderPage title="Landing Pages" />}
-        />
-        <Route
-          path="registrations"
-          element={<PlaceholderPage title="Registrations" />}
-        />
-        <Route
-          path="settings"
-          element={<PlaceholderPage title="Settings" />}
-        />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/dashboard" element={<DashboardLayout />}>
+          <Route index element={<OverviewPage />} />
+          <Route path="events" element={<PlaceholderPage title="Events" />} />
+          <Route
+            path="landing-pages"
+            element={<PlaceholderPage title="Landing Pages" />}
+          />
+          <Route
+            path="registrations"
+            element={<PlaceholderPage title="Registrations" />}
+          />
+          <Route
+            path="settings"
+            element={<PlaceholderPage title="Settings" />}
+          />
+        </Route>
       </Route>
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
   );
 }
 
