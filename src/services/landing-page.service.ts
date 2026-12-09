@@ -126,3 +126,137 @@ export const saveLandingPage = async (
 
   return landingPage;
 };
+
+// Publish an event and its landing page
+export const publishLandingPage = async (
+  organizationId: string,
+  eventId: string
+) => {
+  return prisma.$transaction(async (transaction) => {
+    const event = await transaction.event.findFirst({
+      where: {
+        id: eventId,
+        organizationId,
+      },
+      select: {
+        id: true,
+        status: true,
+      },
+    });
+
+    if (!event) {
+      return { error: "EVENT_NOT_FOUND" as const };
+    }
+
+    const landingPage = await transaction.landingPage.findUnique({
+      where: {
+        eventId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!landingPage) {
+      return { error: "LANDING_PAGE_NOT_FOUND" as const };
+    }
+
+    const publishedAt = new Date();
+
+    await transaction.landingPage.update({
+      where: {
+        eventId,
+      },
+      data: {
+        isPublished: true,
+        publishedAt,
+      },
+    });
+
+    const updatedEvent = await transaction.event.update({
+      where: {
+        id: eventId,
+      },
+      data: {
+        status: "PUBLISHED",
+      },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        status: true,
+      },
+    });
+
+    return {
+      error: null,
+      event: updatedEvent,
+      publishedAt,
+    };
+  });
+};
+
+// Unpublish an event and its landing page
+export const unpublishLandingPage = async (
+  organizationId: string,
+  eventId: string
+) => {
+  return prisma.$transaction(async (transaction) => {
+    const event = await transaction.event.findFirst({
+      where: {
+        id: eventId,
+        organizationId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!event) {
+      return { error: "EVENT_NOT_FOUND" as const };
+    }
+
+    const landingPage = await transaction.landingPage.findUnique({
+      where: {
+        eventId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!landingPage) {
+      return { error: "LANDING_PAGE_NOT_FOUND" as const };
+    }
+
+    await transaction.landingPage.update({
+      where: {
+        eventId,
+      },
+      data: {
+        isPublished: false,
+        publishedAt: null,
+      },
+    });
+
+    const updatedEvent = await transaction.event.update({
+      where: {
+        id: eventId,
+      },
+      data: {
+        status: "DRAFT",
+      },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        status: true,
+      },
+    });
+
+    return {
+      error: null,
+      event: updatedEvent,
+    };
+  });
+};

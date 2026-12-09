@@ -1,3 +1,4 @@
+
 import express from "express";
 import cookieParser from "cookie-parser";
 
@@ -7,7 +8,7 @@ import { errorMiddleware } from "./middlewares/error.middleware";
 import authRoutes from "./routes/auth.routes";
 import dashboardRoutes from "./routes/dashboard.routes";
 import eventRoutes from "./routes/event.routes";
-
+import publicRoutes from "./routes/public.routes";
 
 const app = express();
 
@@ -21,6 +22,9 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/events", eventRoutes);
+
+// Public routes (authentication not required)
+app.use("/api/public", publicRoutes);
 
 // Root endpoint
 app.get("/", (_req, res) => {
