@@ -11,12 +11,24 @@ import {
   deleteEventController,
 } from "../controllers/event.controller";
 
+import {
+  getLandingPageController,
+  saveLandingPageController,
+} from "../controllers/landing-page.controller";
+
 const router = Router();
 
 router.use(authenticate);
 
+// Event CRUD
 router.post("/", createEventController);
 router.get("/", getEventsController);
+
+// Landing page configuration
+router.get("/:eventId/landing-page", getLandingPageController);
+router.put("/:eventId/landing-page", saveLandingPageController);
+
+// Keep parameterized event routes after the more specific landing-page routes
 router.get("/:eventId", getEventByIdController);
 router.patch("/:eventId", updateEventController);
 router.delete("/:eventId", deleteEventController);
