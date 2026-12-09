@@ -13,6 +13,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import DashboardPage from "./pages/DashboardPage";
 import EventsPage from "./pages/EventsPage";
+import LandingPagesPage from "./pages/LandingPagesPage";
 
 const navigation = [
   { label: "Overview", path: "/dashboard", icon: "▦", end: true },
@@ -149,10 +150,7 @@ function AppRoutes() {
         <Route path="/dashboard" element={<DashboardLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="events" element={<EventsPage />} />
-          <Route
-            path="landing-pages"
-            element={<PlaceholderPage title="Landing Pages" />}
-          />
+          <Route path="landing-pages" element={<LandingPagesPage />} />
           <Route
             path="registrations"
             element={<PlaceholderPage title="Registrations" />}

@@ -37,15 +37,54 @@ export const getLandingPage = async (
     },
   });
 
+  // Return defaults when no landing page exists yet
+  if (!landingPage) {
+    return {
+      event,
+      landingPage: {
+        id: null,
+        eventId,
+        sections: defaultLandingPageSections,
+        theme: defaultLandingPageTheme,
+        isPublished: false,
+        publishedAt: null,
+      },
+    };
+  }
+
+  // Merge missing default sections with saved sections.
+  // Existing sections and their content are preserved.
+  const savedSections = Array.isArray(landingPage.sections)
+    ? (landingPage.sections as unknown as typeof defaultLandingPageSections)
+    : [];
+
+  const savedSectionIds = new Set(
+    savedSections.map((section) => section.id)
+  );
+
+  const missingSections = defaultLandingPageSections
+    .filter((section) => !savedSectionIds.has(section.id))
+    .map((section) => ({
+      ...section,
+      order: section.order,
+    }));
+
+  const mergedSections = [
+    ...savedSections,
+    ...missingSections,
+  ]
+    .sort((a, b) => a.order - b.order)
+    .map((section, index) => ({
+      ...section,
+      order: index,
+    }));
+
   return {
     event,
-    landingPage: landingPage ?? {
-      id: null,
-      eventId,
-      sections: defaultLandingPageSections,
-      theme: defaultLandingPageTheme,
-      isPublished: false,
-      publishedAt: null,
+    landingPage: {
+      ...landingPage,
+      sections: mergedSections,
+      theme: landingPage.theme ?? defaultLandingPageTheme,
     },
   };
 };
