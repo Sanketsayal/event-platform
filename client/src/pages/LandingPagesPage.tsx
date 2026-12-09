@@ -1,6 +1,7 @@
-
 import { useEffect, useState } from "react";
 import { apiRequest } from "../lib/api";
+
+import LandingPagePreview from "../components/LandingPagePreview";
 
 interface EventItem {
   id: string;
@@ -72,7 +73,7 @@ const SECTION_TYPES: SectionType[] = [
 
 function createDefaultSection(
   type: SectionType,
-  order: number
+  order: number,
 ): LandingPageSection {
   const defaults: Record<SectionType, Omit<LandingPageSection, "order">> = {
     HERO: {
@@ -155,9 +156,7 @@ function getArrayText(value: unknown): string {
   if (!Array.isArray(value)) return "";
 
   return value
-    .map((item) =>
-      typeof item === "string" ? item : JSON.stringify(item)
-    )
+    .map((item) => (typeof item === "string" ? item : JSON.stringify(item)))
     .join("\n");
 }
 
@@ -175,6 +174,8 @@ export default function LandingPagesPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [newSectionType, setNewSectionType] = useState<SectionType | "">("");
+
+  const [showPreview, setShowPreview] = useState(false);
 
   // Load organization events
   useEffect(() => {
@@ -194,7 +195,7 @@ export default function LandingPagesPage() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof Error ? err.message : "Unable to load events."
+            err instanceof Error ? err.message : "Unable to load events.",
           );
         }
       } finally {
@@ -228,7 +229,7 @@ export default function LandingPagesPage() {
 
       try {
         const response = await apiRequest<LandingPageResponse>(
-          `/events/${selectedEventId}/landing-page`
+          `/events/${selectedEventId}/landing-page`,
         );
 
         if (!cancelled) {
@@ -239,7 +240,7 @@ export default function LandingPagesPage() {
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load landing page configuration."
+              : "Unable to load landing page configuration.",
           );
         }
       } finally {
@@ -256,21 +257,19 @@ export default function LandingPagesPage() {
     };
   }, [selectedEventId]);
 
-  const selectedEvent = events.find(
-    (event) => event.id === selectedEventId
-  );
+  const selectedEvent = events.find((event) => event.id === selectedEventId);
 
   const sortedSections = configuration
     ? [...configuration.sections].sort((a, b) => a.order - b.order)
     : [];
 
   const availableSectionTypes = SECTION_TYPES.filter(
-    (type) => !configuration?.sections.some((section) => section.type === type)
+    (type) => !configuration?.sections.some((section) => section.type === type),
   );
 
   function updateSection(
     sectionId: string,
-    updates: Partial<LandingPageSection>
+    updates: Partial<LandingPageSection>,
   ) {
     setConfiguration((current) => {
       if (!current) return current;
@@ -278,9 +277,7 @@ export default function LandingPagesPage() {
       return {
         ...current,
         sections: current.sections.map((section) =>
-          section.id === sectionId
-            ? { ...section, ...updates }
-            : section
+          section.id === sectionId ? { ...section, ...updates } : section,
         ),
       };
     });
@@ -288,11 +285,7 @@ export default function LandingPagesPage() {
     setSuccess("");
   }
 
-  function updateContent(
-    sectionId: string,
-    field: string,
-    value: unknown
-  ) {
+  function updateContent(sectionId: string, field: string, value: unknown) {
     setConfiguration((current) => {
       if (!current) return current;
 
@@ -307,7 +300,7 @@ export default function LandingPagesPage() {
                   [field]: value,
                 },
               }
-            : section
+            : section,
         ),
       };
     });
@@ -320,7 +313,7 @@ export default function LandingPagesPage() {
 
     const sections = [...sortedSections];
     const currentIndex = sections.findIndex(
-      (section) => section.id === sectionId
+      (section) => section.id === sectionId,
     );
 
     const targetIndex = currentIndex + direction;
@@ -350,7 +343,7 @@ export default function LandingPagesPage() {
 
     const newSection = createDefaultSection(
       newSectionType,
-      configuration.sections.length
+      configuration.sections.length,
     );
 
     setConfiguration({
@@ -411,16 +404,13 @@ export default function LandingPagesPage() {
           order: index,
         }));
 
-      await apiRequest(
-        `/events/${selectedEventId}/landing-page`,
-        {
-          method: "PUT",
-          body: {
-            sections,
-            theme: configuration.theme,
-          },
-        }
-      );
+      await apiRequest(`/events/${selectedEventId}/landing-page`, {
+        method: "PUT",
+        body: {
+          sections,
+          theme: configuration.theme,
+        },
+      });
 
       setConfiguration({
         ...configuration,
@@ -432,7 +422,7 @@ export default function LandingPagesPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to save landing page configuration."
+          : "Unable to save landing page configuration.",
       );
     } finally {
       setSaving(false);
@@ -442,11 +432,7 @@ export default function LandingPagesPage() {
   function renderSectionFields(section: LandingPageSection) {
     const content = section.content;
 
-    const textField = (
-      label: string,
-      field: string,
-      placeholder: string
-    ) => (
+    const textField = (label: string, field: string, placeholder: string) => (
       <div>
         <label className="mb-1 block text-sm font-medium text-slate-700">
           {label}
@@ -465,7 +451,7 @@ export default function LandingPagesPage() {
     const textAreaField = (
       label: string,
       field: string,
-      placeholder: string
+      placeholder: string,
     ) => (
       <div>
         <label className="mb-1 block text-sm font-medium text-slate-700">
@@ -483,11 +469,7 @@ export default function LandingPagesPage() {
       </div>
     );
 
-    const listField = (
-      label: string,
-      field: string,
-      placeholder: string
-    ) => (
+    const listField = (label: string, field: string, placeholder: string) => (
       <div>
         <label className="mb-1 block text-sm font-medium text-slate-700">
           {label}
@@ -502,15 +484,13 @@ export default function LandingPagesPage() {
               event.target.value
                 .split("\n")
                 .map((item) => item.trim())
-                .filter(Boolean)
+                .filter(Boolean),
             )
           }
           placeholder={placeholder}
           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-violet-500"
         />
-        <p className="mt-1 text-xs text-slate-400">
-          Enter one item per line.
-        </p>
+        <p className="mt-1 text-xs text-slate-400">Enter one item per line.</p>
       </div>
     );
 
@@ -519,11 +499,7 @@ export default function LandingPagesPage() {
         return (
           <>
             {textField("Main heading", "heading", "Your event title")}
-            {textAreaField(
-              "Subheading",
-              "subheading",
-              "Describe your event"
-            )}
+            {textAreaField("Subheading", "subheading", "Describe your event")}
             {textField("Button text", "buttonText", "Register Now")}
           </>
         );
@@ -532,49 +508,41 @@ export default function LandingPagesPage() {
         return textAreaField(
           "Event description",
           "description",
-          "Tell visitors about your event"
+          "Tell visitors about your event",
         );
 
       case "HIGHLIGHTS":
         return listField(
           "Highlights",
           "items",
-          "Expert speakers\nNetworking\nLearning"
+          "Expert speakers\nNetworking\nLearning",
         );
 
       case "SCHEDULE":
         return listField(
           "Schedule items",
           "items",
-          "Opening ceremony\nKeynote session\nNetworking"
+          "Opening ceremony\nKeynote session\nNetworking",
         );
 
       case "SPEAKERS":
-        return listField(
-          "Speakers",
-          "items",
-          "Speaker name - Designation"
-        );
+        return listField("Speakers", "items", "Speaker name - Designation");
 
       case "SPONSORS":
-        return listField(
-          "Sponsors",
-          "items",
-          "Sponsor name"
-        );
+        return listField("Sponsors", "items", "Sponsor name");
 
       case "VENUE":
         return textAreaField(
           "Venue address",
           "address",
-          "Enter the event venue address"
+          "Enter the event venue address",
         );
 
       case "FAQ":
         return listField(
           "Frequently asked questions",
           "items",
-          "What is the event about?\nHow can I register?"
+          "What is the event about?\nHow can I register?",
         );
 
       case "CONTACT":
@@ -656,15 +624,25 @@ export default function LandingPagesPage() {
             </div>
 
             {configuration && (
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  configuration.isPublished
-                    ? "bg-green-50 text-green-700"
-                    : "bg-amber-50 text-amber-700"
-                }`}
-              >
-                {configuration.isPublished ? "Published" : "Draft"}
-              </span>
+              <div className="flex items-center gap-3">
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    configuration.isPublished
+                      ? "bg-green-50 text-green-700"
+                      : "bg-amber-50 text-amber-700"
+                  }`}
+                >
+                  {configuration.isPublished ? "Published" : "Draft"}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPreview(true)}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+                >
+                  Preview
+                </button>
+              </div>
             )}
           </div>
 
@@ -682,8 +660,8 @@ export default function LandingPagesPage() {
                       Landing Page Sections
                     </h3>
                     <p className="mt-1 text-sm text-slate-500">
-                      {configuration.sections.length} sections configured.
-                      Edit their content and control their order.
+                      {configuration.sections.length} sections configured. Edit
+                      their content and control their order.
                     </p>
                   </div>
                 </div>
@@ -784,7 +762,9 @@ export default function LandingPagesPage() {
                     <select
                       value={newSectionType}
                       onChange={(event) =>
-                        setNewSectionType(event.target.value as SectionType | "")
+                        setNewSectionType(
+                          event.target.value as SectionType | "",
+                        )
                       }
                       className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                     >
@@ -888,10 +868,7 @@ export default function LandingPagesPage() {
                     <select
                       value={configuration.theme.fontFamily}
                       onChange={(event) =>
-                        updateTheme(
-                          "fontFamily",
-                          event.target.value
-                        )
+                        updateTheme("fontFamily", event.target.value)
                       }
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm"
                     >
@@ -925,6 +902,14 @@ export default function LandingPagesPage() {
             </p>
           )}
         </div>
+      )}
+      {showPreview && configuration && selectedEvent && (
+        <LandingPagePreview
+          event={selectedEvent}
+          sections={configuration.sections}
+          theme={configuration.theme}
+          onClose={() => setShowPreview(false)}
+        />
       )}
     </div>
   );
