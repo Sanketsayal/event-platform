@@ -1,4 +1,3 @@
-
 import {
   NavLink,
   Navigate,
@@ -15,6 +14,7 @@ import DashboardPage from "./pages/DashboardPage";
 import EventsPage from "./pages/EventsPage";
 import LandingPagesPage from "./pages/LandingPagesPage";
 import PublicEventPage from "./pages/PublicEventPage";
+import RegistrationFormPage from "./pages/RegistrationFormPage";
 
 const navigation = [
   { label: "Overview", path: "/dashboard", icon: "▦", end: true },
@@ -156,6 +156,10 @@ function AppRoutes() {
           <Route
             path="registrations"
             element={<PlaceholderPage title="Registrations" />}
+          />
+          <Route
+            path="events/:eventId/registration-form"
+            element={<RegistrationFormPage />}
           />
           <Route
             path="settings"

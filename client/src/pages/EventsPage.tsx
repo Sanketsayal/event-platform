@@ -1,6 +1,6 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../lib/api";
+import { Link } from "react-router-dom";
 
 type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
 
@@ -69,7 +69,9 @@ function StatusBadge({ status }: { status: EventStatus }) {
   };
 
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}>
+    <span
+      className={`rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
+    >
       {status}
     </span>
   );
@@ -365,7 +367,11 @@ export default function EventsPage() {
               disabled={saving}
               className="rounded-lg bg-violet-600 px-5 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
             >
-              {saving ? "Saving..." : editingId ? "Save Changes" : "Create Event"}
+              {saving
+                ? "Saving..."
+                : editingId
+                  ? "Save Changes"
+                  : "Create Event"}
             </button>
           </div>
         </form>
@@ -427,6 +433,12 @@ export default function EventsPage() {
                       <StatusBadge status={event.status} />
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-right">
+                      <Link
+                        to={`/dashboard/events/${event.id}/registration-form`}
+                        className="mr-3 font-medium text-violet-700 hover:text-violet-900"
+                      >
+                        Registration Form
+                      </Link>
                       <button
                         onClick={() => void openEditForm(event)}
                         className="mr-3 font-medium text-violet-700 hover:text-violet-900"

@@ -17,6 +17,11 @@ import {
   unpublishLandingPageController,
 } from "../controllers/landing-page.controller";
 
+import {
+  getRegistrationFormController,
+  saveRegistrationFormController,
+} from "../controllers/registration-form.controller";
+
 const router = Router();
 
 router.use(authenticate);
@@ -29,16 +34,19 @@ router.get("/", getEventsController);
 router.get("/:eventId/landing-page", getLandingPageController);
 router.put("/:eventId/landing-page", saveLandingPageController);
 
-// Publish and unpublish
-router.post(
-  "/:eventId/publish",
-  publishLandingPageController
+// Registration form configuration
+router.get(
+  "/:eventId/registration-form",
+  getRegistrationFormController
+);
+router.put(
+  "/:eventId/registration-form",
+  saveRegistrationFormController
 );
 
-router.post(
-  "/:eventId/unpublish",
-  unpublishLandingPageController
-);
+// Publish and unpublish
+router.post("/:eventId/publish", publishLandingPageController);
+router.post("/:eventId/unpublish", unpublishLandingPageController);
 
 // Event details and management
 router.get("/:eventId", getEventByIdController);
