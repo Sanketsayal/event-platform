@@ -1,3 +1,4 @@
+
 import type { Request, Response, NextFunction } from "express";
 
 export const errorMiddleware = (
@@ -11,11 +12,14 @@ export const errorMiddleware = (
   const badRequestMessages = [
     "Password cannot exceed 72 bytes",
     "Organization name must contain letters or numbers",
+    "End date must be after start date",
+    "Venue is required for in-person events",
   ];
 
   const conflictMessages = [
     "Email is already registered",
     "Email or organization slug is already in use",
+    "Cannot delete an event that has registrations",
   ];
 
   if (badRequestMessages.includes(error.message)) {

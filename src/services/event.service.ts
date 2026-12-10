@@ -1,4 +1,3 @@
-
 import { prisma } from "../config/database";
 import { createEventSchema } from "../validators/event.validator";
 import type { UpdateEventInput } from "../validators/event.validator";
@@ -18,7 +17,7 @@ export const createEvent = async (
 
   const slug = `${titleSlug}-${crypto.randomUUID().slice(0, 8)}`;
 
-  const event = await prisma.event.create({
+  return prisma.event.create({
     data: {
       organizationId,
       title: data.title,
@@ -45,8 +44,6 @@ export const createEvent = async (
       createdAt: true,
     },
   });
-
-  return event;
 };
 
 // List events belonging to an organization
@@ -139,7 +136,7 @@ export const getOrganizationEventById = async (
   });
 };
 
-
+// Update an event only when it belongs to the organization
 export const updateOrganizationEvent = async (
   organizationId: string,
   eventId: string,
@@ -172,64 +169,81 @@ export const updateOrganizationEvent = async (
     throw new Error("Venue is required for in-person events");
   }
 
-  return prisma.event.update({
-    where: {
-      id: eventId,
-    },
-    data: {
-      ...data,
-      venue: isOnline ? null : venue,
-    },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      slug: true,
-      startDate: true,
-      endDate: true,
-      timezone: true,
-      venue: true,
-      isOnline: true,
-      status: true,
-      updatedAt: true,
-    },
+  return prisma.$transaction(async (tx) => {
+    const result = await tx.event.updateMany({
+      where: {
+        id: eventId,
+        organizationId,
+      },
+      data: {
+        ...data,
+        venue: isOnline ? null : venue,
+      },
+    });
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    return tx.event.findFirst({
+      where: {
+        id: eventId,
+        organizationId,
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        slug: true,
+        startDate: true,
+        endDate: true,
+        timezone: true,
+        venue: true,
+        isOnline: true,
+        status: true,
+        updatedAt: true,
+      },
+    });
   });
 };
 
+// Delete an event only when it belongs to the organization
 export const deleteOrganizationEvent = async (
   organizationId: string,
   eventId: string
 ) => {
-  const existingEvent = await prisma.event.findFirst({
-    where: {
-      id: eventId,
-      organizationId,
-    },
-    include: {
-      _count: {
-        select: {
-          registrations: true,
+  return prisma.$transaction(async (tx) => {
+    const existingEvent = await tx.event.findFirst({
+      where: {
+        id: eventId,
+        organizationId,
+      },
+      include: {
+        _count: {
+          select: {
+            registrations: true,
+          },
         },
       },
-    },
+    });
+
+    if (!existingEvent) {
+      return null;
+    }
+
+    if (existingEvent._count.registrations > 0) {
+      throw new Error(
+        "Cannot delete an event that has registrations"
+      );
+    }
+
+    const result = await tx.event.deleteMany({
+      where: {
+        id: eventId,
+        organizationId,
+      },
+    });
+
+    return result.count > 0;
   });
-
-  if (!existingEvent) {
-    return null;
-  }
-
-  if (existingEvent._count.registrations > 0) {
-    throw new Error(
-      "Cannot delete an event that has registrations"
-    );
-  }
-
-  await prisma.event.delete({
-    where: {
-      id: eventId,
-    },
-  });
-
-  return true;
 };
-

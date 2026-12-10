@@ -69,9 +69,7 @@ function StatusBadge({ status }: { status: EventStatus }) {
   };
 
   return (
-    <span
-      className={`rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
-    >
+    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}>
       {status}
     </span>
   );
@@ -161,13 +159,13 @@ export default function EventsPage() {
       if (editingId) {
         await apiRequest(`/events/${editingId}`, {
           method: "PATCH",
-          body: JSON.stringify(payload),
+          body: payload,
         });
         setSuccess("Event updated successfully.");
       } else {
         await apiRequest("/events", {
           method: "POST",
-          body: JSON.stringify(payload),
+          body: payload,
         });
         setSuccess("Event created successfully.");
       }
