@@ -5,9 +5,105 @@ export type RegistrationListFilters = {
   page: number;
   limit: number;
   eventId?: string;
+  categoryId?: string;
   status?: "CONFIRMED" | "CANCELLED";
   search?: string;
+  fromDate?: Date;
+  toDateExclusive?: Date;
 };
+
+function buildRegistrationWhere(
+  organizationId: string,
+  filters: RegistrationListFilters,
+) {
+  const {
+    eventId,
+    categoryId,
+    status,
+    search,
+    fromDate,
+    toDateExclusive,
+  } = filters;
+
+  return {
+    event: {
+      organizationId,
+    },
+    ...(eventId ? { eventId } : {}),
+    ...(categoryId ? { ticketCategoryId: categoryId } : {}),
+    ...(status ? { status } : {}),
+    ...(search
+      ? {
+          OR: [
+            {
+              fullName: {
+                contains: search,
+                mode: "insensitive" as const,
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: "insensitive" as const,
+              },
+            },
+            {
+              phone: {
+                contains: search,
+                mode: "insensitive" as const,
+              },
+            },
+          ],
+        }
+      : {}),
+    ...(fromDate || toDateExclusive
+      ? {
+          registeredAt: {
+            ...(fromDate ? { gte: fromDate } : {}),
+            ...(toDateExclusive ? { lt: toDateExclusive } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+const registrationSelect = {
+  id: true,
+  fullName: true,
+  email: true,
+  phone: true,
+  status: true,
+  registeredAt: true,
+  updatedAt: true,
+  event: {
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+    },
+  },
+  ticketCategory: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+  answers: {
+    select: {
+      id: true,
+      value: true,
+      field: {
+        select: {
+          id: true,
+          label: true,
+          type: true,
+          required: true,
+          position: true,
+        },
+      },
+    },
+  },
+} as const;
 
 export class RegistrationNotFoundError extends Error {
   constructor() {
@@ -27,77 +123,13 @@ export const getOrganizationRegistrations = async (
   organizationId: string,
   filters: RegistrationListFilters,
 ) => {
-  const { page, limit, eventId, status, search } = filters;
-
-  const where = {
-    event: {
-      organizationId,
-    },
-    ...(eventId ? { eventId } : {}),
-    ...(status ? { status } : {}),
-    ...(search
-      ? {
-          OR: [
-            {
-              fullName: {
-                contains: search,
-                mode: "insensitive" as const,
-              },
-            },
-            {
-              email: {
-                contains: search,
-                mode: "insensitive" as const,
-              },
-            },
-          ],
-        }
-      : {}),
-  };
+  const where = buildRegistrationWhere(organizationId, filters);
+  const { page, limit } = filters;
 
   const [registrations, total] = await Promise.all([
     prisma.registration.findMany({
       where,
-      select: {
-        id: true,
-        fullName: true,
-        email: true,
-        phone: true,
-        status: true,
-        registeredAt: true,
-        updatedAt: true,
-
-        event: {
-          select: {
-            id: true,
-            title: true,
-            slug: true,
-          },
-        },
-
-        ticketCategory: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-
-        answers: {
-          select: {
-            id: true,
-            value: true,
-            field: {
-              select: {
-                id: true,
-                label: true,
-                type: true,
-                required: true,
-                position: true,
-              },
-            },
-          },
-        },
-      },
+      select: registrationSelect,
       orderBy: {
         registeredAt: "desc",
       },
@@ -105,9 +137,7 @@ export const getOrganizationRegistrations = async (
       take: limit,
     }),
 
-    prisma.registration.count({
-      where,
-    }),
+    prisma.registration.count({ where }),
   ]);
 
   return {
@@ -121,12 +151,26 @@ export const getOrganizationRegistrations = async (
   };
 };
 
+export const exportOrganizationRegistrations = async (
+  organizationId: string,
+  filters: RegistrationListFilters,
+) => {
+  const where = buildRegistrationWhere(organizationId, filters);
+
+  return prisma.registration.findMany({
+    where,
+    select: registrationSelect,
+    orderBy: {
+      registeredAt: "desc",
+    },
+  });
+};
+
 export const cancelOrganizationRegistration = async (
   organizationId: string,
   registrationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
-    // Find the registration only if it belongs to this organization.
     const registration = await tx.registration.findFirst({
       where: {
         id: registrationId,
@@ -148,7 +192,6 @@ export const cancelOrganizationRegistration = async (
       throw new RegistrationAlreadyCancelledError();
     }
 
-    // Update only a currently confirmed registration.
     const result = await tx.registration.updateMany({
       where: {
         id: registrationId,
@@ -166,7 +209,6 @@ export const cancelOrganizationRegistration = async (
       throw new RegistrationAlreadyCancelledError();
     }
 
-    // Return the updated registration.
     return tx.registration.findFirst({
       where: {
         id: registrationId,
