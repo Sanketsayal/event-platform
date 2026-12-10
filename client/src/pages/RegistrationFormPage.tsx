@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiRequest } from "../lib/api";
 
@@ -60,9 +61,115 @@ function createField(type: FieldType, position: number): FormField {
     label: "",
     type,
     required: false,
-    options: choiceTypes.includes(type) ? ["Option 1", "Option 2"] : undefined,
+    options: choiceTypes.includes(type)
+      ? ["Option 1", "Option 2"]
+      : undefined,
     position,
   };
+}
+
+function getPreviewInputType(type: FieldType): string {
+  switch (type) {
+    case "EMAIL":
+      return "email";
+    case "PHONE":
+      return "tel";
+    case "NUMBER":
+      return "number";
+    case "DATE":
+      return "date";
+    default:
+      return "text";
+  }
+}
+
+function RegistrationFieldPreview({
+  field,
+  index,
+}: {
+  field: FormField;
+  index: number;
+}) {
+  const label = field.label.trim() || `Untitled field ${index + 1}`;
+  const options = (field.options ?? [])
+    .map((option) => option.trim())
+    .filter(Boolean);
+
+  const inputClass =
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-violet-500";
+
+  return (
+    <div className="space-y-2">
+      <label className="block text-sm font-medium text-slate-800">
+        {label}
+        {field.required && (
+          <span className="ml-1 text-red-600" aria-label="Required">
+            *
+          </span>
+        )}
+      </label>
+
+      {field.type === "TEXTAREA" && (
+        <textarea
+          rows={4}
+          disabled
+          placeholder="Your answer"
+          className={inputClass}
+        />
+      )}
+
+      {["TEXT", "EMAIL", "PHONE", "NUMBER", "DATE"].includes(field.type) && (
+        <input
+          type={getPreviewInputType(field.type)}
+          disabled
+          placeholder="Your answer"
+          className={inputClass}
+        />
+      )}
+
+      {field.type === "SELECT" && (
+        <select disabled className={inputClass} defaultValue="">
+          <option value="" disabled>
+            Select an option
+          </option>
+          {options.map((option, optionIndex) => (
+            <option key={`${option}-${optionIndex}`} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {(field.type === "RADIO" || field.type === "CHECKBOX") && (
+        <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+          {options.length === 0 ? (
+            <p className="text-sm text-slate-400">
+              Add options in the field editor.
+            </p>
+          ) : (
+            options.map((option, optionIndex) => (
+              <label
+                key={`${option}-${optionIndex}`}
+                className="flex items-center gap-2 text-sm text-slate-700"
+              >
+                <input
+                  type={field.type === "RADIO" ? "radio" : "checkbox"}
+                  name={`preview-field-${index}`}
+                  disabled
+                  className="h-4 w-4 accent-violet-600"
+                />
+                {option}
+              </label>
+            ))
+          )}
+        </div>
+      )}
+
+      <p className="text-xs text-slate-400">
+        {field.required ? "Required field" : "Optional field"}
+      </p>
+    </div>
+  );
 }
 
 export default function RegistrationFormPage() {
@@ -73,6 +180,7 @@ export default function RegistrationFormPage() {
   const [fields, setFields] = useState<FormField[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -102,7 +210,9 @@ export default function RegistrationFormPage() {
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to load registration form.",
+        err instanceof Error
+          ? err.message
+          : "Failed to load registration form.",
       );
     } finally {
       setLoading(false);
@@ -113,10 +223,7 @@ export default function RegistrationFormPage() {
     void loadData();
   }, [loadData]);
 
-  function updateField(
-    index: number,
-    updates: Partial<FormField>,
-  ) {
+  function updateField(index: number, updates: Partial<FormField>) {
     setFields((current) =>
       current.map((field, fieldIndex) =>
         fieldIndex === index ? { ...field, ...updates } : field,
@@ -152,6 +259,7 @@ export default function RegistrationFormPage() {
 
     setFields((current) => {
       const updated = [...current];
+
       [updated[index], updated[targetIndex]] = [
         updated[targetIndex],
         updated[index],
@@ -166,7 +274,7 @@ export default function RegistrationFormPage() {
     setSuccess("");
   }
 
-  async function handleSave(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!eventId) return;
@@ -196,7 +304,7 @@ export default function RegistrationFormPage() {
         `/events/${eventId}/registration-form`,
         {
           method: "PUT",
-          body: JSON.stringify(payload),
+          body: payload,
         },
       );
 
@@ -210,7 +318,9 @@ export default function RegistrationFormPage() {
       setSuccess("Registration form saved successfully.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to save registration form.",
+        err instanceof Error
+          ? err.message
+          : "Unable to save registration form.",
       );
     } finally {
       setSaving(false);
@@ -232,7 +342,7 @@ export default function RegistrationFormPage() {
           to="/dashboard/events"
           className="text-sm font-medium text-violet-700 hover:text-violet-900"
         >
-          ← Back to Events
+          &lt;- Back to Events
         </Link>
 
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
@@ -292,6 +402,7 @@ export default function RegistrationFormPage() {
                 Add the questions participants will answer.
               </p>
             </div>
+
             <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
               {fields.length} / 30 fields
             </span>
@@ -301,6 +412,7 @@ export default function RegistrationFormPage() {
             <p className="mb-2 text-sm font-medium text-slate-700">
               Add a field
             </p>
+
             <div className="flex flex-wrap gap-2">
               {fieldTypes.map((type) => (
                 <button
@@ -337,8 +449,13 @@ export default function RegistrationFormPage() {
                       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-100 text-xs font-bold text-violet-700">
                         {index + 1}
                       </span>
+
                       <span className="text-sm font-semibold text-slate-800">
-                        {fieldTypes.find((item) => item.value === field.type)?.label}
+                        {
+                          fieldTypes.find(
+                            (item) => item.value === field.type,
+                          )?.label
+                        }
                       </span>
                     </div>
 
@@ -350,8 +467,9 @@ export default function RegistrationFormPage() {
                         className="text-sm font-medium text-slate-600 hover:text-violet-700 disabled:opacity-30"
                         aria-label="Move field up"
                       >
-                        ↑ Up
+                        Up
                       </button>
+
                       <button
                         type="button"
                         disabled={index === fields.length - 1}
@@ -359,8 +477,9 @@ export default function RegistrationFormPage() {
                         className="text-sm font-medium text-slate-600 hover:text-violet-700 disabled:opacity-30"
                         aria-label="Move field down"
                       >
-                        ↓ Down
+                        Down
                       </button>
+
                       <button
                         type="button"
                         onClick={() => removeField(index)}
@@ -375,6 +494,7 @@ export default function RegistrationFormPage() {
                     <label className="mb-1 block text-sm font-medium text-slate-700">
                       Field label
                     </label>
+
                     <input
                       required
                       maxLength={100}
@@ -392,6 +512,7 @@ export default function RegistrationFormPage() {
                       <label className="mb-1 block text-sm font-medium text-slate-700">
                         Options (one per line, minimum 2)
                       </label>
+
                       <textarea
                         rows={4}
                         value={(field.options ?? []).join("\n")}
@@ -421,6 +542,80 @@ export default function RegistrationFormPage() {
               ))
             )}
           </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Participant Preview
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                See how your registration form will look to participants.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowPreview((current) => !current)}
+              className="rounded-lg border border-violet-300 px-4 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-50"
+            >
+              {showPreview ? "Hide Preview" : "Show Preview"}
+            </button>
+          </div>
+
+          {showPreview && (
+            <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-7">
+              <div className="mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+                <div className="border-b border-slate-100 pb-5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-violet-600">
+                    Event Registration
+                  </p>
+
+                  <h3 className="mt-2 text-xl font-bold text-slate-900">
+                    {eventTitle}
+                  </h3>
+
+                  <p className="mt-1 text-sm text-slate-500">
+                    {formTitle.trim() || "Registration Form"}
+                  </p>
+                </div>
+
+                <div className="mt-5 space-y-5">
+                  <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
+                    Participant details and ticket selection will appear
+                    above the custom questions on the public registration page.
+                  </div>
+
+                  {fields.length === 0 ? (
+                    <p className="py-6 text-center text-sm text-slate-400">
+                      Your custom registration questions will appear here.
+                    </p>
+                  ) : (
+                    fields.map((field, index) => (
+                      <RegistrationFieldPreview
+                        key={field.id ?? `preview-${index}`}
+                        field={field}
+                        index={index}
+                      />
+                    ))
+                  )}
+
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full rounded-lg bg-violet-600 px-4 py-3 text-sm font-semibold text-white opacity-60"
+                  >
+                    Complete Registration
+                  </button>
+
+                  <p className="text-center text-xs text-slate-400">
+                    Preview only. Submissions are disabled here.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
