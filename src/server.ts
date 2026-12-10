@@ -1,4 +1,3 @@
-
 import express from "express";
 import cookieParser from "cookie-parser";
 
@@ -10,6 +9,8 @@ import dashboardRoutes from "./routes/dashboard.routes";
 import eventRoutes from "./routes/event.routes";
 import publicRoutes from "./routes/public.routes";
 import ticketCategoryRoutes from "./routes/ticket-category.routes";
+import registrationManagementRoutes from "./routes/registration-management.routes";
+import registrationRoutes from "./routes/registration.routes";
 
 const app = express();
 
@@ -24,6 +25,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/events", ticketCategoryRoutes);
+app.use("/api/registrations", registrationManagementRoutes);
+app.use("/api/public", registrationRoutes);
 
 // Public routes (authentication not required)
 app.use("/api/public", publicRoutes);
