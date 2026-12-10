@@ -48,10 +48,36 @@ interface DashboardRegistration {
   } | null;
 }
 
+interface DashboardAnalytics {
+  summary: {
+    totalRegistrations: number;
+    confirmedRegistrations: number;
+    cancelledRegistrations: number;
+    totalCapacity: number;
+    remainingCapacity: number;
+    utilizationPercentage: number;
+  };
+  registrationTrend: {
+    date: string;
+    label: string;
+    registrations: number;
+  }[];
+  eventPerformance: {
+    id: string;
+    title: string;
+    status: string;
+    confirmedRegistrations: number;
+    capacity: number;
+    remainingCapacity: number;
+    utilizationPercentage: number;
+  }[];
+}
+
 interface DashboardData {
   overview: DashboardOverview | null;
   events: DashboardEvent[];
   registrations: DashboardRegistration[];
+  analytics: DashboardAnalytics | null;
 }
 
 function formatDate(date: string) {
@@ -82,11 +108,30 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function AnalyticsStatCard({
+  label,
+  value,
+  description,
+}: {
+  label: string;
+  value: string | number;
+  description: string;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <p className="text-sm font-medium text-slate-500">{label}</p>
+      <p className="mt-3 text-3xl font-bold text-slate-900">{value}</p>
+      <p className="mt-2 text-xs text-slate-400">{description}</p>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData>({
     overview: null,
     events: [],
     registrations: [],
+    analytics: null,
   });
 
   const [loading, setLoading] = useState(true);
@@ -98,19 +143,25 @@ export default function DashboardPage() {
     setError("");
 
     try {
-      const [overviewResult, eventsResult, registrationsResult] =
-        await Promise.all([
-          apiRequest<{ data: DashboardOverview }>("/dashboard/overview"),
-          apiRequest<{ data: DashboardEvent[] }>("/dashboard/events"),
-          apiRequest<{ data: DashboardRegistration[] }>(
-            "/dashboard/recent-registrations"
-          ),
-        ]);
+      const [
+        overviewResult,
+        eventsResult,
+        registrationsResult,
+        analyticsResult,
+      ] = await Promise.all([
+        apiRequest<{ data: DashboardOverview }>("/dashboard/overview"),
+        apiRequest<{ data: DashboardEvent[] }>("/dashboard/events"),
+        apiRequest<{ data: DashboardRegistration[] }>(
+          "/dashboard/recent-registrations"
+        ),
+        apiRequest<{ data: DashboardAnalytics }>("/dashboard/analytics"),
+      ]);
 
       setData({
         overview: overviewResult.data,
         events: eventsResult.data,
         registrations: registrationsResult.data,
+        analytics: analyticsResult.data,
       });
     } catch (err) {
       setError(
@@ -128,6 +179,7 @@ export default function DashboardPage() {
   }, [loadDashboard, refreshKey]);
 
   const statistics = data.overview?.statistics;
+  const analytics = data.analytics;
 
   const statisticCards = [
     {
@@ -151,6 +203,13 @@ export default function DashboardPage() {
       description: "Work in progress",
     },
   ];
+
+  const maxTrendRegistrations = Math.max(
+    ...(analytics?.registrationTrend.map(
+      (day) => day.registrations
+    ) ?? [0]),
+    1
+  );
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
@@ -201,6 +260,7 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* General dashboard statistics */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {statisticCards.map((statistic) => (
           <div
@@ -212,7 +272,7 @@ export default function DashboardPage() {
             </p>
 
             <p className="mt-3 text-3xl font-bold text-slate-900">
-              {loading ? "—" : statistic.value}
+              {loading ? "-" : statistic.value}
             </p>
 
             <p className="mt-2 text-xs text-slate-400">
@@ -222,6 +282,246 @@ export default function DashboardPage() {
         ))}
       </section>
 
+      {/* Registration analytics */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Registration Analytics
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Understand participant activity and ticket availability.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <AnalyticsStatCard
+            label="Total Registrations"
+            value={loading ? "-" : analytics?.summary.totalRegistrations ?? 0}
+            description="Confirmed and cancelled"
+          />
+
+          <AnalyticsStatCard
+            label="Confirmed"
+            value={loading ? "-" : analytics?.summary.confirmedRegistrations ?? 0}
+            description="Active participants"
+          />
+
+          <AnalyticsStatCard
+            label="Cancelled"
+            value={loading ? "-" : analytics?.summary.cancelledRegistrations ?? 0}
+            description="Cancelled registrations"
+          />
+
+          <AnalyticsStatCard
+            label="Capacity Utilization"
+            value={
+              loading
+                ? "-"
+                : `${analytics?.summary.utilizationPercentage ?? 0}%`
+            }
+            description="Confirmed registrations against capacity"
+          />
+        </div>
+      </section>
+
+      {/* Registration trend */}
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Registration Trend
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Confirmed registrations over the last seven days.
+          </p>
+        </div>
+
+        {loading ? (
+          <p className="py-10 text-center text-sm text-slate-500">
+            Loading registration trend...
+          </p>
+        ) : !analytics || analytics.registrationTrend.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-500">
+            No registration trend data available.
+          </p>
+        ) : (
+          <div className="mt-8 flex h-52 items-end justify-around gap-3 border-b border-slate-200 px-2">
+            {analytics.registrationTrend.map((day) => {
+              const height =
+                (day.registrations / maxTrendRegistrations) * 100;
+
+              return (
+                <div
+                  key={day.date}
+                  className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                >
+                  <span className="text-xs font-semibold text-slate-600">
+                    {day.registrations}
+                  </span>
+
+                  <div className="flex h-36 w-full items-end justify-center">
+                    <div
+                      className="w-full max-w-12 rounded-t-md bg-violet-500 transition-all"
+                      style={{
+                        height: `${Math.max(height, day.registrations > 0 ? 4 : 0)}%`,
+                      }}
+                      title={`${day.registrations} registrations`}
+                    />
+                  </div>
+
+                  <span className="whitespace-nowrap text-[10px] text-slate-500 sm:text-xs">
+                    {day.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Ticket capacity overview */}
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">
+              Ticket Capacity
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Overall ticket availability across your events.
+            </p>
+          </div>
+        </div>
+
+        {loading ? (
+          <p className="py-8 text-sm text-slate-500">
+            Loading capacity...
+          </p>
+        ) : (
+          <>
+            <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <div>
+                <p className="text-sm text-slate-500">Total Capacity</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">
+                  {analytics?.summary.totalCapacity ?? 0}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-slate-500">Confirmed Tickets</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">
+                  {analytics?.summary.confirmedRegistrations ?? 0}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-slate-500">Remaining Capacity</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">
+                  {analytics?.summary.remainingCapacity ?? 0}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-violet-500 transition-all"
+                style={{
+                  width: `${Math.min(
+                    analytics?.summary.utilizationPercentage ?? 0,
+                    100
+                  )}%`,
+                }}
+              />
+            </div>
+
+            <p className="mt-2 text-xs text-slate-500">
+              {analytics?.summary.utilizationPercentage ?? 0}% of total
+              ticket capacity is currently utilized.
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* Event-wise performance */}
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Event Performance
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Compare confirmed registrations and ticket capacity by event.
+          </p>
+        </div>
+
+        {loading ? (
+          <p className="py-10 text-center text-sm text-slate-500">
+            Loading event performance...
+          </p>
+        ) : !analytics || analytics.eventPerformance.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-500">
+            No event performance data available.
+          </p>
+        ) : (
+          <div className="mt-6 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-400">
+                  <th className="pb-3 pr-4 font-semibold">Event</th>
+                  <th className="pb-3 pr-4 font-semibold">Status</th>
+                  <th className="pb-3 pr-4 font-semibold">Registrations</th>
+                  <th className="pb-3 pr-4 font-semibold">Capacity</th>
+                  <th className="pb-3 pr-4 font-semibold">Remaining</th>
+                  <th className="pb-3 font-semibold">Utilization</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-slate-100">
+                {analytics.eventPerformance.map((event) => (
+                  <tr key={event.id}>
+                    <td className="py-4 pr-4 font-semibold text-slate-800">
+                      {event.title}
+                    </td>
+
+                    <td className="py-4 pr-4">
+                      <StatusBadge status={event.status} />
+                    </td>
+
+                    <td className="py-4 pr-4 text-slate-600">
+                      {event.confirmedRegistrations}
+                    </td>
+
+                    <td className="py-4 pr-4 text-slate-600">
+                      {event.capacity}
+                    </td>
+
+                    <td className="py-4 pr-4 text-slate-600">
+                      {event.remainingCapacity}
+                    </td>
+
+                    <td className="min-w-32 py-4">
+                      <p className="mb-2 text-xs font-semibold text-slate-700">
+                        {event.utilizationPercentage}%
+                      </p>
+
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-violet-500"
+                          style={{
+                            width: `${Math.min(
+                              event.utilizationPercentage,
+                              100
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Recent events */}
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
@@ -237,7 +537,7 @@ export default function DashboardPage() {
             to="/dashboard/events"
             className="text-sm font-semibold text-violet-600 hover:text-violet-700"
           >
-            View all events →
+            View all events -&gt;
           </Link>
         </div>
 
@@ -274,7 +574,9 @@ export default function DashboardPage() {
                         {event.title}
                       </p>
                       <p className="mt-1 text-xs text-slate-400">
-                        {event.isOnline ? "Online event" : event.venue || "Venue not set"}
+                        {event.isOnline
+                          ? "Online event"
+                          : event.venue || "Venue not set"}
                       </p>
                     </td>
 
@@ -297,6 +599,7 @@ export default function DashboardPage() {
         )}
       </section>
 
+      {/* Recent registrations */}
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
@@ -350,7 +653,7 @@ export default function DashboardPage() {
                     </td>
 
                     <td className="py-4 pr-4 text-slate-600">
-                      {registration.ticketCategory?.name ?? "—"}
+                      {registration.ticketCategory?.name ?? "-"}
                     </td>
 
                     <td className="whitespace-nowrap py-4 pr-4 text-slate-600">

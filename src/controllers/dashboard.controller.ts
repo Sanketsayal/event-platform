@@ -1,9 +1,11 @@
+
 import type { Request, Response, NextFunction } from "express";
 
 import {
   getDashboardOverview,
   getOrganizationEvents,
   getRecentRegistrations,
+  getDashboardAnalytics,
 } from "../services/dashboard.service";
 
 export const getOverview = async (
@@ -57,6 +59,25 @@ export const getRecentRegistrationsController = async (
     res.status(200).json({
       message: "Recent registrations retrieved successfully",
       data: registrations,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAnalytics = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const organizationId = req.user!.organizationId;
+
+    const analytics = await getDashboardAnalytics(organizationId);
+
+    res.status(200).json({
+      message: "Dashboard analytics retrieved successfully",
+      data: analytics,
     });
   } catch (error) {
     next(error);
