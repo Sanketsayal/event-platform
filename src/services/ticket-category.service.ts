@@ -76,8 +76,15 @@ export const getOrganizationTicketCategories = async (
   if (!event) return null;
 
   const categories = await prisma.ticketCategory.findMany({
-    where: { eventId },
-    orderBy: { createdAt: "asc" },
+    where: {
+      eventId,
+      event: {
+        organizationId,
+      },
+    },
+    orderBy: {
+      createdAt: "asc",
+    },
     select: categorySelection,
   });
 
@@ -121,6 +128,18 @@ export const updateOrganizationTicketCategory = async (
   data: CreateTicketCategoryInput,
 ) => {
   return prisma.$transaction(async (tx) => {
+    // Lock the category row so registrations and capacity changes
+    // cannot pass each other while checking available capacity.
+    const lockedCategories = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "TicketCategory"
+      WHERE "id" = ${categoryId}
+        AND "eventId" = ${eventId}
+      FOR UPDATE
+    `;
+
+    if (lockedCategories.length === 0) return null;
+
     const category = await tx.ticketCategory.findFirst({
       where: {
         id: categoryId,
@@ -147,19 +166,37 @@ export const updateOrganizationTicketCategory = async (
       throw new TicketCategoryCapacityError();
     }
 
-    const updated = await tx.ticketCategory.update({
+    const updated = await tx.ticketCategory.updateMany({
       where: {
         id: categoryId,
+        eventId,
+        event: {
+          organizationId,
+        },
       },
       data: {
         name: data.name,
         description: data.description || null,
         capacity: data.capacity,
       },
+    });
+
+    if (updated.count === 0) return null;
+
+    const updatedCategory = await tx.ticketCategory.findFirst({
+      where: {
+        id: categoryId,
+        eventId,
+        event: {
+          organizationId,
+        },
+      },
       select: categorySelection,
     });
 
-    return formatCategory(updated);
+    if (!updatedCategory) return null;
+
+    return formatCategory(updatedCategory);
   });
 };
 
@@ -169,6 +206,18 @@ export const deleteOrganizationTicketCategory = async (
   categoryId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
+    // Use the same row lock as public registration.
+    // This prevents deletion while a registration is being created.
+    const lockedCategories = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "TicketCategory"
+      WHERE "id" = ${categoryId}
+        AND "eventId" = ${eventId}
+      FOR UPDATE
+    `;
+
+    if (lockedCategories.length === 0) return null;
+
     const category = await tx.ticketCategory.findFirst({
       where: {
         id: categoryId,
@@ -194,12 +243,16 @@ export const deleteOrganizationTicketCategory = async (
       throw new TicketCategoryInUseError();
     }
 
-    await tx.ticketCategory.delete({
+    const deleted = await tx.ticketCategory.deleteMany({
       where: {
         id: categoryId,
+        eventId,
+        event: {
+          organizationId,
+        },
       },
     });
 
-    return true;
+    return deleted.count > 0;
   });
 };
