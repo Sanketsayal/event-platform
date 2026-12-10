@@ -1,3 +1,4 @@
+
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../config/database";
 import type { SubmitPublicRegistrationInput } from "../validators/public-registration.validator";
@@ -13,6 +14,27 @@ export class TicketCategoryFullError extends Error {
   constructor() {
     super("This ticket category is full");
     this.name = "TicketCategoryFullError";
+  }
+}
+
+export class EventRegistrationFullError extends Error {
+  constructor() {
+    super("This event has reached its registration limit");
+    this.name = "EventRegistrationFullError";
+  }
+}
+
+export class RegistrationNotOpenError extends Error {
+  constructor() {
+    super("Registration has not opened yet");
+    this.name = "RegistrationNotOpenError";
+  }
+}
+
+export class RegistrationClosedError extends Error {
+  constructor() {
+    super("Registration is closed");
+    this.name = "RegistrationClosedError";
   }
 }
 
@@ -32,6 +54,10 @@ const isBlank = (value: unknown) => {
   );
 };
 
+const zEmailIsValid = (value: string) => {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+};
+
 const validateAnswer = (
   type: string,
   value: unknown,
@@ -45,16 +71,12 @@ const validateAnswer = (
   };
 
   if (type === "TEXT" || type === "TEXTAREA" || type === "PHONE") {
-    if (typeof value !== "string") {
-      throw new InvalidRegistrationAnswersError(
-        `Invalid answer for "${fieldLabel}"`,
-      );
-    }
-
-    if (value.trim().length === 0 || value.length > 2000) {
-      throw new InvalidRegistrationAnswersError(
-        `Invalid answer for "${fieldLabel}"`,
-      );
+    if (
+      typeof value !== "string" ||
+      value.trim().length === 0 ||
+      value.length > 2000
+    ) {
+      invalid();
     }
 
     return;
@@ -124,21 +146,31 @@ const validateAnswer = (
   invalid();
 };
 
-const zEmailIsValid = (value: string) => {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-};
-
 export const submitPublicRegistration = async (
   slug: string,
   data: SubmitPublicRegistrationInput,
 ) => {
   return prisma.$transaction(async (tx) => {
-    // Lock this ticket category so simultaneous registrations
-    // cannot claim the same remaining ticket.
+    // Lock the event first. This serializes registrations across all
+    // ticket categories belonging to this event.
+    const lockedEvents = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "Event"
+      WHERE "slug" = ${slug}
+        AND "status" = 'PUBLISHED'
+      FOR UPDATE
+    `;
+
+    if (lockedEvents.length === 0) {
+      throw new PublicRegistrationNotFoundError();
+    }
+
+    // Lock the selected category as well, protecting its own capacity.
     const lockedCategories = await tx.$queryRaw<Array<{ id: string }>>`
       SELECT "id"
       FROM "TicketCategory"
       WHERE "id" = ${data.ticketCategoryId}
+        AND "eventId" = ${lockedEvents[0].id}
       FOR UPDATE
     `;
 
@@ -146,9 +178,10 @@ export const submitPublicRegistration = async (
       throw new PublicRegistrationNotFoundError();
     }
 
-    // Verify the event is published and its landing page is public.
+    // Verify the event and public landing page.
     const event = await tx.event.findFirst({
       where: {
+        id: lockedEvents[0].id,
         slug,
         status: "PUBLISHED",
         landingPage: {
@@ -164,6 +197,9 @@ export const submitPublicRegistration = async (
       },
       select: {
         id: true,
+        maxRegistrations: true,
+        registrationOpensAt: true,
+        registrationClosesAt: true,
         registrationForm: {
           select: {
             fields: {
@@ -185,6 +221,30 @@ export const submitPublicRegistration = async (
 
     if (!event) {
       throw new PublicRegistrationNotFoundError();
+    }
+
+    const now = new Date();
+
+    if (event.registrationOpensAt && now < event.registrationOpensAt) {
+      throw new RegistrationNotOpenError();
+    }
+
+    if (event.registrationClosesAt && now >= event.registrationClosesAt) {
+      throw new RegistrationClosedError();
+    }
+
+    const eventRegistered = await tx.registration.count({
+      where: {
+        eventId: event.id,
+        status: "CONFIRMED",
+      },
+    });
+
+    if (
+      event.maxRegistrations !== null &&
+      eventRegistered >= event.maxRegistrations
+    ) {
+      throw new EventRegistrationFullError();
     }
 
     const fields = event.registrationForm?.fields ?? [];
@@ -223,7 +283,6 @@ export const submitPublicRegistration = async (
       validateAnswer(field.type, value, field.options, field.label);
     }
 
-    // Check capacity while holding the category row lock.
     const category = await tx.ticketCategory.findUnique({
       where: {
         id: data.ticketCategoryId,
@@ -238,18 +297,18 @@ export const submitPublicRegistration = async (
       throw new PublicRegistrationNotFoundError();
     }
 
-    const registered = await tx.registration.count({
+    const categoryRegistered = await tx.registration.count({
       where: {
         ticketCategoryId: category.id,
         status: "CONFIRMED",
       },
     });
 
-    if (registered >= category.capacity) {
+    if (categoryRegistered >= category.capacity) {
       throw new TicketCategoryFullError();
     }
 
-    // Create the registration and all its answers atomically.
+    // Create the registration and answers atomically.
     const registration = await tx.registration.create({
       data: {
         eventId: event.id,

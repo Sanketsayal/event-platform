@@ -56,6 +56,16 @@ interface PublicEvent {
   };
 }
 
+interface RegistrationAvailability {
+  maxRegistrations: number | null;
+  registered: number;
+  available: number | null;
+  opensAt: string | null;
+  closesAt: string | null;
+  isOpen: boolean;
+  message: string | null;
+}
+
 interface RegistrationField {
   id: string;
   label: string;
@@ -84,6 +94,7 @@ interface RegistrationDetails {
   timezone: string;
   venue: string | null;
   isOnline: boolean;
+  registrationAvailability: RegistrationAvailability;
   registrationForm: {
     title: string;
     fields: RegistrationField[];
@@ -129,7 +140,7 @@ function getItems(value: unknown): string[] {
         .filter(
           (value) =>
             typeof value === "string" ||
-            typeof value === "number"
+            typeof value === "number",
         )
         .join(" · ");
     }
@@ -142,7 +153,7 @@ function getOptions(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
 
   return value.filter(
-    (option): option is string => typeof option === "string"
+    (option): option is string => typeof option === "string",
   );
 }
 
@@ -162,10 +173,12 @@ function PublicSectionContent({
   section,
   theme,
   event,
+  registrationIsOpen,
 }: {
   section: PublicSection;
   theme: PublicTheme;
   event: PublicEvent;
+  registrationIsOpen: boolean;
 }) {
   const content = section.content;
   const items = getItems(content.items);
@@ -197,17 +210,23 @@ function PublicSectionContent({
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 opacity-90">
               {getText(
                 content.subheading,
-                event.description ?? "Join us for an unforgettable event."
+                event.description ?? "Join us for an unforgettable event.",
               )}
             </p>
 
-            <a
-              href="#registration"
-              className="mt-9 inline-block rounded-xl bg-white px-8 py-3 font-semibold shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
-              style={{ color: theme.primaryColor }}
-            >
-              {getText(content.buttonText, "Register Now")}
-            </a>
+            {registrationIsOpen ? (
+              <a
+                href="#registration"
+                className="mt-9 inline-block rounded-xl bg-white px-8 py-3 font-semibold shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+                style={{ color: theme.primaryColor }}
+              >
+                {getText(content.buttonText, "Register Now")}
+              </a>
+            ) : (
+              <span className="mt-9 inline-block cursor-not-allowed rounded-xl bg-white/60 px-8 py-3 font-semibold text-slate-600">
+                Registration Unavailable
+              </span>
+            )}
           </div>
         </section>
       );
@@ -221,7 +240,7 @@ function PublicSectionContent({
             <p className="whitespace-pre-wrap text-lg leading-8 opacity-80">
               {getText(
                 content.description,
-                event.description ?? "More information coming soon."
+                event.description ?? "More information coming soon.",
               )}
             </p>
           </div>
@@ -282,7 +301,7 @@ function PublicSectionContent({
                   ? "This event will take place online."
                   : getText(
                       content.address,
-                      event.venue ?? "Venue details coming soon."
+                      event.venue ?? "Venue details coming soon.",
                     )}
               </p>
             </div>
@@ -361,12 +380,16 @@ function RegistrationFieldInput({
               NUMBER: "number",
               DATE: "date",
             }[field.type]}
-            value={typeof value === "string" || typeof value === "number" ? value : ""}
+            value={
+              typeof value === "string" || typeof value === "number"
+                ? value
+                : ""
+            }
             onChange={(event) => {
               onChange(
                 field.type === "NUMBER" && event.target.value !== ""
                   ? Number(event.target.value)
-                  : event.target.value
+                  : event.target.value,
               );
             }}
             required={field.required}
@@ -465,6 +488,7 @@ function RegistrationFieldInput({
               </label>
             ))}
           </div>
+
           {field.required && selected.length === 0 && (
             <p className="mt-2 text-xs text-slate-500">
               Select at least one option.
@@ -520,11 +544,14 @@ export default function PublicEventPage() {
           }),
           fetch(
             `/api/public/events/${encodeURIComponent(slug)}/registration`,
-            { signal: controller.signal }
+            { signal: controller.signal },
           ),
         ]);
 
-        if (eventResponse.status === 404 || registrationResponse.status === 404) {
+        if (
+          eventResponse.status === 404 ||
+          registrationResponse.status === 404
+        ) {
           setError("This event does not exist or is no longer published.");
           return;
         }
@@ -544,7 +571,7 @@ export default function PublicEventPage() {
         }
 
         setError(
-          err instanceof Error ? err.message : "Something went wrong."
+          err instanceof Error ? err.message : "Something went wrong.",
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -562,7 +589,7 @@ export default function PublicEventPage() {
     if (!registrationDetails) return;
 
     const availableCategory = registrationDetails.ticketCategories.find(
-      (category) => category.available > 0
+      (category) => category.available > 0,
     );
 
     setTicketCategoryId(availableCategory?.id ?? "");
@@ -575,17 +602,23 @@ export default function PublicEventPage() {
     }));
   };
 
-  
-  const handleRegistration = async (event: FormEvent<HTMLFormElement>) => {
+  const handleRegistration = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
     event.preventDefault();
 
-    if (!slug || !registrationDetails) return;
+    if (
+      !slug ||
+      !registrationDetails ||
+      !registrationDetails.registrationAvailability.isOpen
+    ) {
+      return;
+    }
 
     setRegistrationError("");
 
     const fields = registrationDetails.registrationForm?.fields ?? [];
 
-    // Validate required checkbox groups before submitting.
     const missingCheckboxField = fields.find((field) => {
       if (field.type !== "CHECKBOX" || !field.required) {
         return false;
@@ -608,7 +641,6 @@ export default function PublicEventPage() {
     try {
       const submittedAnswers: Record<string, unknown> = { ...answers };
 
-      // Reuse participant details for matching form fields.
       for (const field of fields) {
         const normalizedLabel = field.label.trim().toLowerCase();
 
@@ -673,7 +705,6 @@ export default function PublicEventPage() {
     }
   };
 
-
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -717,9 +748,15 @@ export default function PublicEventPage() {
 
   const formFields = registrationDetails.registrationForm?.fields ?? [];
   const ticketCategories = registrationDetails.ticketCategories;
+  const availability = registrationDetails.registrationAvailability;
+
+  const registrationIsOpen = availability.isOpen;
+
   const hasAvailableCategory = ticketCategories.some(
-    (category) => category.available > 0
+    (category) => category.available > 0,
   );
+
+  const canRegister = registrationIsOpen && hasAvailableCategory;
 
   if (registrationSuccess) {
     return (
@@ -778,13 +815,19 @@ export default function PublicEventPage() {
             {event.title}
           </span>
 
-          <a
-            href="#registration"
-            className="rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
-            style={{ backgroundColor: theme.primaryColor }}
-          >
-            Register
-          </a>
+          {canRegister ? (
+            <a
+              href="#registration"
+              className="rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+              style={{ backgroundColor: theme.primaryColor }}
+            >
+              Register
+            </a>
+          ) : (
+            <span className="cursor-not-allowed rounded-lg bg-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-500">
+              Registration Closed
+            </span>
+          )}
         </div>
       </header>
 
@@ -822,6 +865,7 @@ export default function PublicEventPage() {
             section={section}
             theme={theme}
             event={event}
+            registrationIsOpen={canRegister}
           />
         ))}
 
@@ -838,7 +882,8 @@ export default function PublicEventPage() {
           <div className="mx-auto max-w-3xl">
             <div className="text-center">
               <h2 className="text-3xl font-bold text-slate-900">
-                {registrationDetails.registrationForm?.title || "Register for this event"}
+                {registrationDetails.registrationForm?.title ||
+                  "Register for this event"}
               </h2>
 
               <p className="mt-3 text-slate-600">
@@ -846,14 +891,70 @@ export default function PublicEventPage() {
               </p>
             </div>
 
-            {!hasAvailableCategory ? (
-              <div className="mt-10 rounded-xl border border-red-200 bg-red-50 p-6 text-center text-red-700">
-                Registration is currently unavailable. All ticket categories are full.
+            <div className="mt-7 rounded-xl border border-slate-200 bg-white p-5 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="font-semibold text-slate-800">
+                  Event registration availability
+                </span>
+
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    canRegister
+                      ? "bg-green-100 text-green-700"
+                      : "bg-red-100 text-red-700"
+                  }`}
+                >
+                  {canRegister ? "Open" : "Unavailable"}
+                </span>
+              </div>
+
+              <p className="mt-3 text-slate-600">
+                {availability.maxRegistrations === null
+                  ? `${availability.registered} confirmed registrations. No event-wide limit.`
+                  : `${availability.available} of ${availability.maxRegistrations} event places remaining.`}
+              </p>
+
+              {availability.opensAt && (
+                <p className="mt-2 text-slate-600">
+                  Opens:{" "}
+                  {formatEventDate(
+                    availability.opensAt,
+                    registrationDetails.timezone,
+                  )}
+                </p>
+              )}
+
+              {availability.closesAt && (
+                <p className="mt-2 text-slate-600">
+                  Closes:{" "}
+                  {formatEventDate(
+                    availability.closesAt,
+                    registrationDetails.timezone,
+                  )}
+                </p>
+              )}
+
+              {!registrationIsOpen && availability.message && (
+                <p className="mt-3 font-medium text-red-700">
+                  {availability.message}
+                </p>
+              )}
+
+              {registrationIsOpen && !hasAvailableCategory && (
+                <p className="mt-3 font-medium text-red-700">
+                  All ticket categories are full.
+                </p>
+              )}
+            </div>
+
+            {!canRegister ? (
+              <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-6 text-center text-red-700">
+                Registration is currently unavailable.
               </div>
             ) : (
               <form
                 onSubmit={handleRegistration}
-                className="mt-10 space-y-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8"
+                className="mt-6 space-y-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8"
               >
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">
@@ -865,6 +966,7 @@ export default function PublicEventPage() {
                       <label className="block text-sm font-semibold text-slate-700">
                         Full name <span className="text-red-500">*</span>
                       </label>
+
                       <input
                         className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
                         value={fullName}
@@ -879,6 +981,7 @@ export default function PublicEventPage() {
                       <label className="block text-sm font-semibold text-slate-700">
                         Email address <span className="text-red-500">*</span>
                       </label>
+
                       <input
                         className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
                         type="email"
@@ -893,6 +996,7 @@ export default function PublicEventPage() {
                       <label className="block text-sm font-semibold text-slate-700">
                         Phone number
                       </label>
+
                       <input
                         className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
                         type="tel"
@@ -1003,15 +1107,18 @@ export default function PublicEventPage() {
 
                 <button
                   type="submit"
-                  disabled={submitting || !ticketCategoryId}
+                  disabled={submitting || !ticketCategoryId || !canRegister}
                   className="w-full rounded-xl px-6 py-3.5 font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                   style={{ backgroundColor: theme.primaryColor }}
                 >
-                  {submitting ? "Submitting registration..." : "Complete Registration"}
+                  {submitting
+                    ? "Submitting registration..."
+                    : "Complete Registration"}
                 </button>
 
                 <p className="text-center text-xs text-slate-500">
-                  By registering, you confirm that the information provided is accurate.
+                  By registering, you confirm that the information provided is
+                  accurate.
                 </p>
               </form>
             )}

@@ -32,7 +32,7 @@ export const getPublishedEventBySlug = async (slug: string) => {
 };
 
 export const getPublicRegistrationDetailsBySlug = async (
-  slug: string
+  slug: string,
 ) => {
   const event = await prisma.event.findFirst({
     where: {
@@ -54,6 +54,9 @@ export const getPublicRegistrationDetailsBySlug = async (
       timezone: true,
       venue: true,
       isOnline: true,
+      maxRegistrations: true,
+      registrationOpensAt: true,
+      registrationClosesAt: true,
       registrationForm: {
         select: {
           title: true,
@@ -70,6 +73,14 @@ export const getPublicRegistrationDetailsBySlug = async (
               position: true,
             },
           },
+        },
+      },
+      registrations: {
+        where: {
+          status: "CONFIRMED",
+        },
+        select: {
+          id: true,
         },
       },
       ticketCategories: {
@@ -98,6 +109,34 @@ export const getPublicRegistrationDetailsBySlug = async (
     return null;
   }
 
+  const now = new Date();
+  const eventRegistered = event.registrations.length;
+
+  const hasNotOpened =
+    event.registrationOpensAt !== null &&
+    now < event.registrationOpensAt;
+
+  const hasClosed =
+    event.registrationClosesAt !== null &&
+    now >= event.registrationClosesAt;
+
+  const eventIsFull =
+    event.maxRegistrations !== null &&
+    eventRegistered >= event.maxRegistrations;
+
+  const registrationIsOpen =
+    !hasNotOpened && !hasClosed && !eventIsFull;
+
+  let registrationMessage: string | null = null;
+
+  if (hasNotOpened) {
+    registrationMessage = "Registration has not opened yet";
+  } else if (hasClosed) {
+    registrationMessage = "Registration is closed";
+  } else if (eventIsFull) {
+    registrationMessage = "This event has reached its registration limit";
+  }
+
   return {
     id: event.id,
     title: event.title,
@@ -108,7 +147,22 @@ export const getPublicRegistrationDetailsBySlug = async (
     timezone: event.timezone,
     venue: event.venue,
     isOnline: event.isOnline,
+
+    registrationAvailability: {
+      maxRegistrations: event.maxRegistrations,
+      registered: eventRegistered,
+      available:
+        event.maxRegistrations === null
+          ? null
+          : Math.max(0, event.maxRegistrations - eventRegistered),
+      opensAt: event.registrationOpensAt,
+      closesAt: event.registrationClosesAt,
+      isOpen: registrationIsOpen,
+      message: registrationMessage,
+    },
+
     registrationForm: event.registrationForm,
+
     ticketCategories: event.ticketCategories.map((category) => {
       const registered = category.registrations.length;
 

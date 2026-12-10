@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../lib/api";
 import { Link } from "react-router-dom";
@@ -14,6 +15,9 @@ interface EventItem {
   timezone: string;
   venue: string | null;
   isOnline: boolean;
+  maxRegistrations: number | null;
+  registrationOpensAt: string | null;
+  registrationClosesAt: string | null;
   status: EventStatus;
   createdAt: string;
 }
@@ -42,6 +46,9 @@ interface EventForm {
   timezone: string;
   venue: string;
   isOnline: boolean;
+  maxRegistrations: string;
+  registrationOpensAt: string;
+  registrationClosesAt: string;
 }
 
 const emptyForm: EventForm = {
@@ -52,12 +59,22 @@ const emptyForm: EventForm = {
   timezone: "Asia/Kolkata",
   venue: "",
   isOnline: false,
+  maxRegistrations: "",
+  registrationOpensAt: "",
+  registrationClosesAt: "",
 };
 
-function toDateTimeLocal(value: string) {
+function toDateTimeLocal(value: string | null) {
+  if (!value) return "";
+
   const date = new Date(value);
   const offset = date.getTimezoneOffset() * 60000;
+
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function toOptionalISOString(value: string) {
+  return value ? new Date(value).toISOString() : null;
 }
 
 function StatusBadge({ status }: { status: EventStatus }) {
@@ -128,6 +145,9 @@ export default function EventsPage() {
         timezone: item.timezone,
         venue: item.venue ?? "",
         isOnline: item.isOnline,
+        maxRegistrations: item.maxRegistrations?.toString() ?? "",
+        registrationOpensAt: toDateTimeLocal(item.registrationOpensAt),
+        registrationClosesAt: toDateTimeLocal(item.registrationClosesAt),
       });
       setShowForm(true);
     } catch (err) {
@@ -153,6 +173,11 @@ export default function EventsPage() {
       venue: form.isOnline ? undefined : form.venue,
       startDate: new Date(form.startDate).toISOString(),
       endDate: new Date(form.endDate).toISOString(),
+      maxRegistrations: form.maxRegistrations.trim()
+        ? Number(form.maxRegistrations)
+        : null,
+      registrationOpensAt: toOptionalISOString(form.registrationOpensAt),
+      registrationClosesAt: toOptionalISOString(form.registrationClosesAt),
     };
 
     try {
@@ -325,6 +350,67 @@ export default function EventsPage() {
               <option value="America/New_York">America/New_York</option>
               <option value="UTC">UTC</option>
             </select>
+          </div>
+
+          <div className="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <div>
+              <h3 className="font-semibold text-slate-900">
+                Registration settings
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Configure when participants can register and the overall event
+                capacity. Leave fields blank when you don't need a limit or schedule.
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700">
+                Maximum registrations
+              </label>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={form.maxRegistrations}
+                onChange={(e) => updateField("maxRegistrations", e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                placeholder="Leave blank for unlimited"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Applies across all ticket categories.
+              </p>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Registration opens at
+                </label>
+                <input
+                  type="datetime-local"
+                  value={form.registrationOpensAt}
+                  onChange={(e) =>
+                    updateField("registrationOpensAt", e.target.value)
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Registration closes at
+                </label>
+                <input
+                  type="datetime-local"
+                  value={form.registrationClosesAt}
+                  onChange={(e) =>
+                    updateField("registrationClosesAt", e.target.value)
+                  }
+                  min={form.registrationOpensAt || undefined}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                />
+              </div>
+            </div>
           </div>
 
           <label className="flex items-center gap-2 text-sm text-slate-700">

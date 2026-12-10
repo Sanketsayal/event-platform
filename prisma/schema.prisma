@@ -45,6 +45,7 @@ enum OrganizationRole {
   MEMBER
 }
 
+
 model Event {
   id             String @id @default(uuid())
   organizationId String
@@ -56,6 +57,11 @@ model Event {
   startDate DateTime
   endDate   DateTime
   timezone  String   @default("Asia/Kolkata")
+
+  // Overall registration settings
+  maxRegistrations    Int?
+  registrationOpensAt DateTime?
+  registrationClosesAt DateTime?
 
   venue            String?
   isOnline         Boolean           @default(false)

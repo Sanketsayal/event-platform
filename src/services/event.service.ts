@@ -1,3 +1,4 @@
+
 import { prisma } from "../config/database";
 import { createEventSchema } from "../validators/event.validator";
 import type { UpdateEventInput } from "../validators/event.validator";
@@ -5,6 +6,20 @@ import type { UpdateEventInput } from "../validators/event.validator";
 type CreateEventInput = ReturnType<
   typeof createEventSchema.parse
 >;
+
+export class EventRegistrationLimitError extends Error {
+  constructor() {
+    super("Maximum registrations cannot be lower than confirmed registrations");
+    this.name = "EventRegistrationLimitError";
+  }
+}
+
+export class EventRegistrationWindowError extends Error {
+  constructor() {
+    super("Registration closing time must be after opening time");
+    this.name = "EventRegistrationWindowError";
+  }
+}
 
 export const createEvent = async (
   organizationId: string,
@@ -28,6 +43,9 @@ export const createEvent = async (
       timezone: data.timezone,
       venue: data.isOnline ? null : data.venue,
       isOnline: data.isOnline,
+      maxRegistrations: data.maxRegistrations ?? null,
+      registrationOpensAt: data.registrationOpensAt ?? null,
+      registrationClosesAt: data.registrationClosesAt ?? null,
       status: "DRAFT",
     },
     select: {
@@ -40,6 +58,9 @@ export const createEvent = async (
       timezone: true,
       venue: true,
       isOnline: true,
+      maxRegistrations: true,
+      registrationOpensAt: true,
+      registrationClosesAt: true,
       status: true,
       createdAt: true,
     },
@@ -71,6 +92,9 @@ export const getOrganizationEvents = async (
         timezone: true,
         venue: true,
         isOnline: true,
+        maxRegistrations: true,
+        registrationOpensAt: true,
+        registrationClosesAt: true,
         status: true,
         createdAt: true,
         _count: {
@@ -124,6 +148,9 @@ export const getOrganizationEventById = async (
       timezone: true,
       venue: true,
       isOnline: true,
+      maxRegistrations: true,
+      registrationOpensAt: true,
+      registrationClosesAt: true,
       status: true,
       createdAt: true,
       updatedAt: true,
@@ -142,34 +169,83 @@ export const updateOrganizationEvent = async (
   eventId: string,
   data: UpdateEventInput
 ) => {
-  const existingEvent = await prisma.event.findFirst({
-    where: {
-      id: eventId,
-      organizationId,
-    },
-  });
-
-  if (!existingEvent) {
-    return null;
-  }
-
-  const startDate = data.startDate ?? existingEvent.startDate;
-  const endDate = data.endDate ?? existingEvent.endDate;
-
-  if (endDate <= startDate) {
-    throw new Error("End date must be after start date");
-  }
-
-  const isOnline = data.isOnline ?? existingEvent.isOnline;
-  const venue = data.venue !== undefined
-    ? data.venue
-    : existingEvent.venue;
-
-  if (!isOnline && !venue?.trim()) {
-    throw new Error("Venue is required for in-person events");
-  }
-
   return prisma.$transaction(async (tx) => {
+    // Serialize event updates with public registrations.
+    const lockedEvents = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "Event"
+      WHERE "id" = ${eventId}
+        AND "organizationId" = ${organizationId}
+      FOR UPDATE
+    `;
+
+    if (lockedEvents.length === 0) {
+      return null;
+    }
+
+    const existingEvent = await tx.event.findFirst({
+      where: {
+        id: eventId,
+        organizationId,
+      },
+    });
+
+    if (!existingEvent) {
+      return null;
+    }
+
+    const startDate = data.startDate ?? existingEvent.startDate;
+    const endDate = data.endDate ?? existingEvent.endDate;
+
+    if (endDate <= startDate) {
+      throw new Error("End date must be after start date");
+    }
+
+    const registrationOpensAt =
+      data.registrationOpensAt !== undefined
+        ? data.registrationOpensAt
+        : existingEvent.registrationOpensAt;
+
+    const registrationClosesAt =
+      data.registrationClosesAt !== undefined
+        ? data.registrationClosesAt
+        : existingEvent.registrationClosesAt;
+
+    if (
+      registrationOpensAt &&
+      registrationClosesAt &&
+      registrationClosesAt <= registrationOpensAt
+    ) {
+      throw new EventRegistrationWindowError();
+    }
+
+    const maxRegistrations =
+      data.maxRegistrations !== undefined
+        ? data.maxRegistrations
+        : existingEvent.maxRegistrations;
+
+    if (maxRegistrations !== null && maxRegistrations !== undefined) {
+      const confirmedRegistrations = await tx.registration.count({
+        where: {
+          eventId,
+          status: "CONFIRMED",
+        },
+      });
+
+      if (maxRegistrations < confirmedRegistrations) {
+        throw new EventRegistrationLimitError();
+      }
+    }
+
+    const isOnline = data.isOnline ?? existingEvent.isOnline;
+    const venue = data.venue !== undefined
+      ? data.venue
+      : existingEvent.venue;
+
+    if (!isOnline && !venue?.trim()) {
+      throw new Error("Venue is required for in-person events");
+    }
+
     const result = await tx.event.updateMany({
       where: {
         id: eventId,
@@ -200,6 +276,9 @@ export const updateOrganizationEvent = async (
         timezone: true,
         venue: true,
         isOnline: true,
+        maxRegistrations: true,
+        registrationOpensAt: true,
+        registrationClosesAt: true,
         status: true,
         updatedAt: true,
       },
