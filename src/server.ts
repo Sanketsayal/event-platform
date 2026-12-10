@@ -1,4 +1,3 @@
-
 import express from "express";
 import cookieParser from "cookie-parser";
 
@@ -35,20 +34,6 @@ app.use("/api/public", publicRoutes);
 // Root endpoint
 app.get("/", (_req, res) => {
   res.send("Event Platform API is running!");
-});
-
-// Temporary event endpoints
-app.get("/events", (_req, res) => {
-  res.json({
-    message: "Events retrieved successfully",
-    events: [],
-  });
-});
-
-app.post("/events", (_req, res) => {
-  res.json({
-    message: "Event created successfully",
-  });
 });
 
 // Database health check
