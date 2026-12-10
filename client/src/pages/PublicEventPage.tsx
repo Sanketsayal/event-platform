@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 
 type SectionType =
@@ -12,6 +12,17 @@ type SectionType =
   | "VENUE"
   | "FAQ"
   | "CONTACT";
+
+type FormFieldType =
+  | "TEXT"
+  | "TEXTAREA"
+  | "EMAIL"
+  | "PHONE"
+  | "NUMBER"
+  | "SELECT"
+  | "RADIO"
+  | "CHECKBOX"
+  | "DATE";
 
 interface PublicSection {
   id: string;
@@ -42,6 +53,56 @@ interface PublicEvent {
   landingPage: {
     sections: PublicSection[];
     theme: PublicTheme | null;
+  };
+}
+
+interface RegistrationField {
+  id: string;
+  label: string;
+  type: FormFieldType;
+  required: boolean;
+  options: unknown;
+  position: number;
+}
+
+interface TicketCategory {
+  id: string;
+  name: string;
+  description: string | null;
+  capacity: number;
+  registered: number;
+  available: number;
+}
+
+interface RegistrationDetails {
+  id: string;
+  title: string;
+  description: string | null;
+  slug: string;
+  startDate: string;
+  endDate: string;
+  timezone: string;
+  venue: string | null;
+  isOnline: boolean;
+  registrationForm: {
+    title: string;
+    fields: RegistrationField[];
+  } | null;
+  ticketCategories: TicketCategory[];
+}
+
+interface RegistrationSuccess {
+  id: string;
+  fullName: string;
+  email: string;
+  status: string;
+  registeredAt: string;
+  ticketCategory: {
+    name: string;
+  };
+  event: {
+    title: string;
+    slug: string;
   };
 }
 
@@ -77,10 +138,15 @@ function getItems(value: unknown): string[] {
   });
 }
 
-function formatEventDate(
-  date: string,
-  timezone: string
-): string {
+function getOptions(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.filter(
+    (option): option is string => typeof option === "string"
+  );
+}
+
+function formatEventDate(date: string, timezone: string): string {
   try {
     return new Intl.DateTimeFormat("en-IN", {
       dateStyle: "long",
@@ -214,7 +280,10 @@ function PublicSectionContent({
               <p className="whitespace-pre-wrap leading-7">
                 {event.isOnline
                   ? "This event will take place online."
-                  : getText(content.address, event.venue ?? "Venue details coming soon.")}
+                  : getText(
+                      content.address,
+                      event.venue ?? "Venue details coming soon."
+                    )}
               </p>
             </div>
           </div>
@@ -251,12 +320,185 @@ function PublicSectionContent({
   }
 }
 
+function RegistrationFieldInput({
+  field,
+  value,
+  onChange,
+  primaryColor,
+}: {
+  field: RegistrationField;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  primaryColor: string;
+}) {
+  const options = getOptions(field.options);
+
+  const inputClass =
+    "mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-100";
+
+  const label = (
+    <label className="block text-sm font-semibold text-slate-700">
+      {field.label}
+      {field.required && <span className="ml-1 text-red-500">*</span>}
+    </label>
+  );
+
+  switch (field.type) {
+    case "TEXT":
+    case "EMAIL":
+    case "PHONE":
+    case "NUMBER":
+    case "DATE":
+      return (
+        <div>
+          {label}
+          <input
+            className={inputClass}
+            type={{
+              TEXT: "text",
+              EMAIL: "email",
+              PHONE: "tel",
+              NUMBER: "number",
+              DATE: "date",
+            }[field.type]}
+            value={typeof value === "string" || typeof value === "number" ? value : ""}
+            onChange={(event) => {
+              onChange(
+                field.type === "NUMBER" && event.target.value !== ""
+                  ? Number(event.target.value)
+                  : event.target.value
+              );
+            }}
+            required={field.required}
+          />
+        </div>
+      );
+
+    case "TEXTAREA":
+      return (
+        <div>
+          {label}
+          <textarea
+            className={inputClass}
+            rows={4}
+            value={typeof value === "string" ? value : ""}
+            onChange={(event) => onChange(event.target.value)}
+            required={field.required}
+          />
+        </div>
+      );
+
+    case "SELECT":
+      return (
+        <div>
+          {label}
+          <select
+            className={inputClass}
+            value={typeof value === "string" ? value : ""}
+            onChange={(event) => onChange(event.target.value)}
+            required={field.required}
+          >
+            <option value="">Select an option</option>
+            {options.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+
+    case "RADIO":
+      return (
+        <fieldset>
+          {label}
+          <div className="mt-3 space-y-3">
+            {options.map((option) => (
+              <label
+                key={option}
+                className="flex cursor-pointer items-center gap-3 text-sm text-slate-700"
+              >
+                <input
+                  type="radio"
+                  name={field.id}
+                  value={option}
+                  checked={value === option}
+                  onChange={() => onChange(option)}
+                  required={field.required}
+                  style={{ accentColor: primaryColor }}
+                />
+                {option}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      );
+
+    case "CHECKBOX": {
+      const selected = Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === "string")
+        : [];
+
+      return (
+        <fieldset>
+          {label}
+          <div className="mt-3 space-y-3">
+            {options.map((option) => (
+              <label
+                key={option}
+                className="flex cursor-pointer items-center gap-3 text-sm text-slate-700"
+              >
+                <input
+                  type="checkbox"
+                  value={option}
+                  checked={selected.includes(option)}
+                  onChange={(event) => {
+                    const next = event.target.checked
+                      ? [...selected, option]
+                      : selected.filter((item) => item !== option);
+
+                    onChange(next);
+                  }}
+                  style={{ accentColor: primaryColor }}
+                />
+                {option}
+              </label>
+            ))}
+          </div>
+          {field.required && selected.length === 0 && (
+            <p className="mt-2 text-xs text-slate-500">
+              Select at least one option.
+            </p>
+          )}
+        </fieldset>
+      );
+    }
+
+    default:
+      return null;
+  }
+}
+
 export default function PublicEventPage() {
   const { slug } = useParams<{ slug: string }>();
 
   const [event, setEvent] = useState<PublicEvent | null>(null);
+  const [registrationDetails, setRegistrationDetails] =
+    useState<RegistrationDetails | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [ticketCategoryId, setTicketCategoryId] = useState("");
+  const [answers, setAnswers] = useState<Record<string, unknown>>({});
+
+  const [submitting, setSubmitting] = useState(false);
+  const [registrationError, setRegistrationError] = useState("");
+  const [registrationSuccess, setRegistrationSuccess] =
+    useState<RegistrationSuccess | null>(null);
 
   useEffect(() => {
     if (!slug) {
@@ -267,37 +509,42 @@ export default function PublicEventPage() {
 
     const controller = new AbortController();
 
-    const fetchEvent = async () => {
+    const loadEvent = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const response = await fetch(
-          `/api/public/events/${encodeURIComponent(slug)}`,
-          { signal: controller.signal }
-        );
+        const [eventResponse, registrationResponse] = await Promise.all([
+          fetch(`/api/public/events/${encodeURIComponent(slug)}`, {
+            signal: controller.signal,
+          }),
+          fetch(
+            `/api/public/events/${encodeURIComponent(slug)}/registration`,
+            { signal: controller.signal }
+          ),
+        ]);
 
-        if (response.status === 404) {
+        if (eventResponse.status === 404 || registrationResponse.status === 404) {
           setError("This event does not exist or is no longer published.");
           return;
         }
 
-        if (!response.ok) {
+        if (!eventResponse.ok || !registrationResponse.ok) {
           throw new Error("Unable to load this event.");
         }
 
-        const result = await response.json();
+        const eventResult = await eventResponse.json();
+        const registrationResult = await registrationResponse.json();
 
-        setEvent(result.data);
+        setEvent(eventResult.data);
+        setRegistrationDetails(registrationResult.data);
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") {
           return;
         }
 
         setError(
-          err instanceof Error
-            ? err.message
-            : "Something went wrong."
+          err instanceof Error ? err.message : "Something went wrong."
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -306,10 +553,98 @@ export default function PublicEventPage() {
       }
     };
 
-    fetchEvent();
+    loadEvent();
 
     return () => controller.abort();
   }, [slug]);
+
+  useEffect(() => {
+    if (!registrationDetails) return;
+
+    const availableCategory = registrationDetails.ticketCategories.find(
+      (category) => category.available > 0
+    );
+
+    setTicketCategoryId(availableCategory?.id ?? "");
+  }, [registrationDetails]);
+
+  const handleAnswerChange = (fieldId: string, value: unknown) => {
+    setAnswers((current) => ({
+      ...current,
+      [fieldId]: value,
+    }));
+  };
+
+  const handleRegistration = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!slug || !registrationDetails) return;
+
+    setRegistrationError("");
+    setSubmitting(true);
+
+    try {
+      const fields = registrationDetails.registrationForm?.fields ?? [];
+      const submittedAnswers: Record<string, unknown> = { ...answers };
+
+      // Reuse the participant details for matching form fields.
+      for (const field of fields) {
+        const normalizedLabel = field.label.trim().toLowerCase();
+
+        if (
+          normalizedLabel === "name" ||
+          normalizedLabel.includes("full name")
+        ) {
+          submittedAnswers[field.id] = fullName;
+        }
+
+        if (normalizedLabel === "email" || normalizedLabel.includes("email address")) {
+          submittedAnswers[field.id] = email;
+        }
+
+        if (normalizedLabel === "phone" || normalizedLabel.includes("phone number")) {
+          if (phone.trim()) {
+            submittedAnswers[field.id] = phone;
+          }
+        }
+      }
+
+      const response = await fetch(
+        `/api/public/events/${encodeURIComponent(slug)}/registrations`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ticketCategoryId,
+            fullName: fullName.trim(),
+            email: email.trim(),
+            phone: phone.trim() || undefined,
+            answers: submittedAnswers,
+          }),
+        }
+      );
+
+      const responseBody = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          responseBody?.message || "Unable to complete your registration."
+        );
+      }
+
+      setRegistrationSuccess(responseBody.data);
+    } catch (err) {
+      setRegistrationError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -319,7 +654,7 @@ export default function PublicEventPage() {
     );
   }
 
-  if (error || !event) {
+  if (error || !event || !registrationDetails) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-6 text-center">
         <h1 className="text-3xl font-bold text-slate-900">
@@ -351,6 +686,54 @@ export default function PublicEventPage() {
   const enabledSections = [...event.landingPage.sections]
     .filter((section) => section.enabled)
     .sort((a, b) => a.order - b.order);
+
+  const formFields = registrationDetails.registrationForm?.fields ?? [];
+  const ticketCategories = registrationDetails.ticketCategories;
+  const hasAvailableCategory = ticketCategories.some(
+    (category) => category.available > 0
+  );
+
+  if (registrationSuccess) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6 py-12">
+        <div className="w-full max-w-lg rounded-2xl bg-white p-8 text-center shadow-lg">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-3xl text-green-700">
+            ✓
+          </div>
+
+          <h1 className="mt-6 text-2xl font-bold text-slate-900">
+            Registration successful!
+          </h1>
+
+          <p className="mt-3 text-slate-600">
+            Thank you, {registrationSuccess.fullName}. Your registration for{" "}
+            <strong>{registrationSuccess.event.title}</strong> is confirmed.
+          </p>
+
+          <div className="mt-6 rounded-xl bg-slate-50 p-5 text-left text-sm">
+            <p className="text-slate-500">Registration ID</p>
+            <p className="mt-1 break-all font-semibold text-slate-900">
+              {registrationSuccess.id}
+            </p>
+
+            <p className="mt-4 text-slate-500">Email</p>
+            <p className="mt-1 font-semibold text-slate-900">
+              {registrationSuccess.email}
+            </p>
+
+            <p className="mt-4 text-slate-500">Ticket category</p>
+            <p className="mt-1 font-semibold text-slate-900">
+              {registrationSuccess.ticketCategory.name}
+            </p>
+          </div>
+
+          <p className="mt-6 text-sm text-slate-500">
+            Keep your registration ID for future reference.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -396,7 +779,9 @@ export default function PublicEventPage() {
           <div>
             <p className="opacity-60">Location</p>
             <p className="mt-1 font-semibold">
-              {event.isOnline ? "Online Event" : event.venue ?? "To be announced"}
+              {event.isOnline
+                ? "Online Event"
+                : event.venue ?? "To be announced"}
             </p>
           </div>
         </div>
@@ -421,12 +806,187 @@ export default function PublicEventPage() {
           </div>
         )}
 
-        <section id="registration" className="px-6 py-16 text-center">
-          <div className="mx-auto max-w-2xl">
-            <h2 className="text-3xl font-bold">Join the Event</h2>
-            <p className="mt-4 opacity-70">
-              Registration will be available soon.
-            </p>
+        <section id="registration" className="bg-slate-50 px-6 py-16">
+          <div className="mx-auto max-w-3xl">
+            <div className="text-center">
+              <h2 className="text-3xl font-bold text-slate-900">
+                {registrationDetails.registrationForm?.title || "Register for this event"}
+              </h2>
+
+              <p className="mt-3 text-slate-600">
+                Complete the form below to reserve your place.
+              </p>
+            </div>
+
+            {!hasAvailableCategory ? (
+              <div className="mt-10 rounded-xl border border-red-200 bg-red-50 p-6 text-center text-red-700">
+                Registration is currently unavailable. All ticket categories are full.
+              </div>
+            ) : (
+              <form
+                onSubmit={handleRegistration}
+                className="mt-10 space-y-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8"
+              >
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Participant details
+                  </h3>
+
+                  <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700">
+                        Full name <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+                        value={fullName}
+                        onChange={(event) => setFullName(event.target.value)}
+                        minLength={2}
+                        maxLength={150}
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700">
+                        Email address <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        maxLength={255}
+                        required
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-sm font-semibold text-slate-700">
+                        Phone number
+                      </label>
+                      <input
+                        className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+                        type="tel"
+                        value={phone}
+                        onChange={(event) => setPhone(event.target.value)}
+                        maxLength={30}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-200 pt-7">
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Select your ticket
+                  </h3>
+
+                  <div className="mt-4 space-y-3">
+                    {ticketCategories.map((category) => (
+                      <label
+                        key={category.id}
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                          ticketCategoryId === category.id
+                            ? "border-violet-500 bg-violet-50"
+                            : "border-slate-200 hover:border-slate-300"
+                        } ${
+                          category.available === 0
+                            ? "cursor-not-allowed opacity-50"
+                            : ""
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="ticketCategory"
+                          value={category.id}
+                          checked={ticketCategoryId === category.id}
+                          onChange={() => setTicketCategoryId(category.id)}
+                          disabled={category.available === 0}
+                          required
+                          className="mt-1"
+                        />
+
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-slate-900">
+                            {category.name}
+                          </span>
+
+                          {category.description && (
+                            <span className="mt-1 block text-sm text-slate-600">
+                              {category.description}
+                            </span>
+                          )}
+
+                          <span className="mt-2 block text-xs text-slate-500">
+                            {category.available > 0
+                              ? `${category.available} of ${category.capacity} available`
+                              : "Sold out"}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {formFields.length > 0 && (
+                  <div className="border-t border-slate-200 pt-7">
+                    <h3 className="text-lg font-bold text-slate-900">
+                      Additional information
+                    </h3>
+
+                    <div className="mt-5 space-y-6">
+                      {formFields
+                        .filter((field) => {
+                          const label = field.label.trim().toLowerCase();
+
+                          return (
+                            label !== "name" &&
+                            !label.includes("full name") &&
+                            label !== "email" &&
+                            !label.includes("email address") &&
+                            label !== "phone" &&
+                            !label.includes("phone number")
+                          );
+                        })
+                        .sort((a, b) => a.position - b.position)
+                        .map((field) => (
+                          <RegistrationFieldInput
+                            key={field.id}
+                            field={field}
+                            value={answers[field.id]}
+                            onChange={(value) =>
+                              handleAnswerChange(field.id, value)
+                            }
+                            primaryColor={theme.primaryColor}
+                          />
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                {registrationError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                  >
+                    {registrationError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting || !ticketCategoryId}
+                  className="w-full rounded-xl px-6 py-3.5 font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                  style={{ backgroundColor: theme.primaryColor }}
+                >
+                  {submitting ? "Submitting registration..." : "Complete Registration"}
+                </button>
+
+                <p className="text-center text-xs text-slate-500">
+                  By registering, you confirm that the information provided is accurate.
+                </p>
+              </form>
+            )}
           </div>
         </section>
       </main>
@@ -439,9 +999,7 @@ export default function PublicEventPage() {
         }}
       >
         <p className="font-semibold">{event.title}</p>
-        <p className="mt-2 opacity-80">
-          Powered by EventFlow
-        </p>
+        <p className="mt-2 opacity-80">Powered by EventFlow</p>
       </footer>
     </div>
   );
