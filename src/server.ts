@@ -1,3 +1,4 @@
+
 import express from "express";
 import cookieParser from "cookie-parser";
 
@@ -10,7 +11,6 @@ import eventRoutes from "./routes/event.routes";
 import publicRoutes from "./routes/public.routes";
 import ticketCategoryRoutes from "./routes/ticket-category.routes";
 import registrationManagementRoutes from "./routes/registration-management.routes";
-import registrationRoutes from "./routes/registration.routes";
 
 const app = express();
 
@@ -25,10 +25,11 @@ app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/events", ticketCategoryRoutes);
-app.use("/api/registrations", registrationManagementRoutes);
-app.use("/api/public", registrationRoutes);
 
-// Public routes (authentication not required)
+// Organization registration management (authentication required)
+app.use("/api/registrations", registrationManagementRoutes);
+
+// Public event and participant registration routes (no authentication)
 app.use("/api/public", publicRoutes);
 
 // Root endpoint
@@ -36,7 +37,7 @@ app.get("/", (_req, res) => {
   res.send("Event Platform API is running!");
 });
 
-// Temporary event endpoints (we'll implement these properly later)
+// Temporary event endpoints
 app.get("/events", (_req, res) => {
   res.json({
     message: "Events retrieved successfully",
@@ -70,7 +71,7 @@ app.get("/health/db", async (_req, res) => {
   }
 });
 
-// Centralized error handler (must be after routes)
+// Centralized error handler
 app.use(errorMiddleware);
 
 // Start server
