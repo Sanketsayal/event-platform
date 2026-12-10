@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../lib/api";
 
 type RegistrationStatus = "CONFIRMED" | "CANCELLED";
@@ -56,6 +56,14 @@ interface EventsResponse {
   };
 }
 
+interface CancelRegistrationResponse {
+  message: string;
+  data: {
+    id: string;
+    status: RegistrationStatus;
+  };
+}
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
@@ -68,7 +76,7 @@ function formatDate(value: string) {
 
 function formatAnswer(value: unknown): string {
   if (value === null || value === undefined || value === "") {
-    return "—";
+    return "-";
   }
 
   if (Array.isArray(value)) {
@@ -115,6 +123,10 @@ export default function RegistrationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [eventsError, setEventsError] = useState("");
+
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
+  const [actionMessage, setActionMessage] = useState("");
 
   // Load the organization's events for the event filter.
   useEffect(() => {
@@ -183,23 +195,66 @@ export default function RegistrationsPage() {
     void loadRegistrations();
   }, [loadRegistrations]);
 
+  // Cancel a confirmed registration.
+  async function handleCancelRegistration(registration: Registration) {
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel the registration for ${registration.fullName}?`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setCancellingId(registration.id);
+    setActionError("");
+    setActionMessage("");
+
+    try {
+      const response = await apiRequest<CancelRegistrationResponse>(
+        `/registrations/${registration.id}/cancel`,
+        {
+          method: "PATCH",
+        },
+      );
+
+      setActionMessage(response.message);
+      setExpandedId(null);
+
+      await loadRegistrations();
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to cancel this registration.",
+      );
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
   function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPage(1);
     setSearch(searchInput.trim());
     setExpandedId(null);
+    setActionError("");
+    setActionMessage("");
   }
 
   function handleEventChange(value: string) {
     setEventId(value);
     setPage(1);
     setExpandedId(null);
+    setActionError("");
+    setActionMessage("");
   }
 
   function handleStatusChange(value: string) {
     setStatus(value);
     setPage(1);
     setExpandedId(null);
+    setActionError("");
+    setActionMessage("");
   }
 
   function clearFilters() {
@@ -209,6 +264,8 @@ export default function RegistrationsPage() {
     setStatus("");
     setPage(1);
     setExpandedId(null);
+    setActionError("");
+    setActionMessage("");
   }
 
   return (
@@ -239,7 +296,7 @@ export default function RegistrationsPage() {
             Matching Registrations
           </p>
           <p className="mt-2 text-3xl font-bold text-slate-900">
-            {loading ? "—" : total}
+            {loading ? "-" : total}
           </p>
           <p className="mt-1 text-xs text-slate-400">
             Based on your current filters
@@ -272,6 +329,24 @@ export default function RegistrationsPage() {
           >
             Try again
           </button>
+        </div>
+      )}
+
+      {actionMessage && (
+        <div
+          role="status"
+          className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+        >
+          {actionMessage}
+        </div>
+      )}
+
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          {actionError}
         </div>
       )}
 
@@ -398,11 +473,8 @@ export default function RegistrationsPage() {
 
               <tbody className="divide-y divide-slate-100">
                 {registrations.map((registration) => (
-                  <>
-                    <tr
-                      key={registration.id}
-                      className="hover:bg-slate-50"
-                    >
+                  <Fragment key={registration.id}>
+                    <tr className="hover:bg-slate-50">
                       <td className="px-6 py-4">
                         <p className="font-semibold text-slate-900">
                           {registration.fullName}
@@ -440,19 +512,14 @@ export default function RegistrationsPage() {
                           }
                           className="font-semibold text-violet-700 hover:text-violet-900"
                         >
-                          {expandedId === registration.id
-                            ? "Hide"
-                            : "View"}
+                          {expandedId === registration.id ? "Hide" : "View"}
                         </button>
                       </td>
                     </tr>
 
                     {expandedId === registration.id && (
-                      <tr key={`${registration.id}-details`}>
-                        <td
-                          colSpan={6}
-                          className="bg-slate-50 px-6 py-5"
-                        >
+                      <tr>
+                        <td colSpan={6} className="bg-slate-50 px-6 py-5">
                           <div className="grid gap-6 lg:grid-cols-2">
                             <div>
                               <h3 className="font-semibold text-slate-900">
@@ -537,10 +604,45 @@ export default function RegistrationsPage() {
                               )}
                             </div>
                           </div>
+
+                          {registration.status === "CONFIRMED" && (
+                            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+                              <div>
+                                <p className="text-sm font-semibold text-slate-800">
+                                  Cancel this registration?
+                                </p>
+                                <p className="mt-1 text-xs text-slate-500">
+                                  Cancelling releases the ticket capacity for
+                                  this event.
+                                </p>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCancelRegistration(registration)
+                                }
+                                disabled={cancellingId !== null}
+                                className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {cancellingId === registration.id
+                                  ? "Cancelling..."
+                                  : "Cancel Registration"}
+                              </button>
+                            </div>
+                          )}
+
+                          {registration.status === "CANCELLED" && (
+                            <div className="mt-6 border-t border-slate-200 pt-5">
+                              <p className="text-sm font-medium text-red-700">
+                                This registration has been cancelled.
+                              </p>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -550,7 +652,7 @@ export default function RegistrationsPage() {
         {!loading && totalPages > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-4">
             <p className="text-sm text-slate-500">
-              Page {page} of {totalPages} · {total} total registrations
+              Page {page} of {totalPages} | {total} total registrations
             </p>
 
             <div className="flex gap-2">

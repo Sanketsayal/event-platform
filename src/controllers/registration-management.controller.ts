@@ -1,7 +1,11 @@
+
 import type { Request, Response, NextFunction } from "express";
 
 import {
   getOrganizationRegistrations,
+  cancelOrganizationRegistration,
+  RegistrationNotFoundError,
+  RegistrationAlreadyCancelledError,
 } from "../services/registration-management.service";
 
 function getQueryString(value: unknown): string | undefined {
@@ -69,6 +73,52 @@ export const getRegistrationsController = async (
       pagination: result.pagination,
     });
   } catch (error) {
+    next(error);
+  }
+};
+
+export const cancelRegistrationController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const registrationId = req.params.registrationId;
+
+    if (
+      typeof registrationId !== "string" ||
+      !registrationId.trim()
+    ) {
+      res.status(400).json({
+        message: "Invalid registration ID",
+      });
+      return;
+    }
+
+    const registration = await cancelOrganizationRegistration(
+      req.user!.organizationId,
+      registrationId,
+    );
+
+    res.status(200).json({
+      message: "Registration cancelled successfully",
+      data: registration,
+    });
+  } catch (error) {
+    if (error instanceof RegistrationNotFoundError) {
+      res.status(404).json({
+        message: error.message,
+      });
+      return;
+    }
+
+    if (error instanceof RegistrationAlreadyCancelledError) {
+      res.status(409).json({
+        message: error.message,
+      });
+      return;
+    }
+
     next(error);
   }
 };
