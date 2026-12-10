@@ -439,6 +439,12 @@ export default function EventsPage() {
                       >
                         Registration Form
                       </Link>
+                      <Link
+                        to={`/dashboard/events/${event.id}/ticket-categories`}
+                        className="mr-3 font-medium text-violet-700 hover:text-violet-900"
+                      >
+                        Ticket Categories
+                      </Link>
                       <button
                         onClick={() => void openEditForm(event)}
                         className="mr-3 font-medium text-violet-700 hover:text-violet-900"

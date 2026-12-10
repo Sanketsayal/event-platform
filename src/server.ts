@@ -9,6 +9,7 @@ import authRoutes from "./routes/auth.routes";
 import dashboardRoutes from "./routes/dashboard.routes";
 import eventRoutes from "./routes/event.routes";
 import publicRoutes from "./routes/public.routes";
+import ticketCategoryRoutes from "./routes/ticket-category.routes";
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/events", eventRoutes);
+app.use("/api/events", ticketCategoryRoutes);
 
 // Public routes (authentication not required)
 app.use("/api/public", publicRoutes);

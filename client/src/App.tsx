@@ -15,6 +15,7 @@ import EventsPage from "./pages/EventsPage";
 import LandingPagesPage from "./pages/LandingPagesPage";
 import PublicEventPage from "./pages/PublicEventPage";
 import RegistrationFormPage from "./pages/RegistrationFormPage";
+import TicketCategoriesPage from "./pages/TicketCategoriesPage";
 
 const navigation = [
   { label: "Overview", path: "/dashboard", icon: "▦", end: true },
@@ -160,6 +161,10 @@ function AppRoutes() {
           <Route
             path="events/:eventId/registration-form"
             element={<RegistrationFormPage />}
+          />
+          <Route
+            path="events/:eventId/ticket-categories"
+            element={<TicketCategoriesPage />}
           />
           <Route
             path="settings"
