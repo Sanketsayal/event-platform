@@ -1,6 +1,7 @@
 
 import { Router } from "express";
 import { authenticate } from "../middlewares/auth.middleware";
+import { landingPageImageUpload } from "../middlewares/landing-page-upload.middleware";
 
 import {
   createEventController,
@@ -16,6 +17,10 @@ import {
   publishLandingPageController,
   unpublishLandingPageController,
 } from "../controllers/landing-page.controller";
+
+import {
+  uploadLandingPageImageController,
+} from "../controllers/landing-page-upload.controller";
 
 import {
   getRegistrationFormController,
@@ -34,14 +39,21 @@ router.get("/", getEventsController);
 router.get("/:eventId/landing-page", getLandingPageController);
 router.put("/:eventId/landing-page", saveLandingPageController);
 
+// Landing page image upload
+router.post(
+  "/:eventId/landing-page/image",
+  landingPageImageUpload,
+  uploadLandingPageImageController,
+);
+
 // Registration form configuration
 router.get(
   "/:eventId/registration-form",
-  getRegistrationFormController
+  getRegistrationFormController,
 );
 router.put(
   "/:eventId/registration-form",
-  saveRegistrationFormController
+  saveRegistrationFormController,
 );
 
 // Publish and unpublish

@@ -2,12 +2,37 @@
 import type { Request, Response, NextFunction } from "express";
 
 export const errorMiddleware = (
-  error: Error,
+  error: Error & { code?: string },
   _req: Request,
   res: Response,
   _next: NextFunction,
 ) => {
   console.error(error);
+
+  // Handle Multer upload errors.
+  if (error.name === "MulterError") {
+    if (error.code === "LIMIT_FILE_SIZE") {
+      res.status(413).json({
+        message: "Image size must not exceed 5 MB",
+      });
+      return;
+    }
+
+    res.status(400).json({
+      message: "Invalid image upload",
+    });
+    return;
+  }
+
+  if (
+    error.message ===
+    "Only JPG, PNG, WebP, and GIF images are allowed"
+  ) {
+    res.status(400).json({
+      message: error.message,
+    });
+    return;
+  }
 
   const badRequestMessages = [
     "Password cannot exceed 72 bytes",

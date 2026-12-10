@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { apiRequest } from "../lib/api";
 
@@ -71,6 +72,15 @@ const SECTION_TYPES: SectionType[] = [
   "CONTACT",
 ];
 
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+];
+
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
 function createDefaultSection(
   type: SectionType,
   order: number,
@@ -85,6 +95,7 @@ function createDefaultSection(
         heading: "Your Event Title",
         subheading: "An unforgettable experience awaits.",
         buttonText: "Register Now",
+        imageUrl: "",
       },
     },
     ABOUT: {
@@ -170,6 +181,9 @@ export default function LandingPagesPage() {
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [loadingConfiguration, setLoadingConfiguration] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingSectionId, setUploadingSectionId] = useState<string | null>(
+    null,
+  );
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -177,7 +191,6 @@ export default function LandingPagesPage() {
 
   const [showPreview, setShowPreview] = useState(false);
 
-  // Load organization events
   useEffect(() => {
     let cancelled = false;
 
@@ -212,7 +225,6 @@ export default function LandingPagesPage() {
     };
   }, []);
 
-  // Load landing page whenever selected event changes
   useEffect(() => {
     if (!selectedEventId) {
       setConfiguration(null);
@@ -306,6 +318,62 @@ export default function LandingPagesPage() {
     });
 
     setSuccess("");
+  }
+
+  async function uploadHeroImage(sectionId: string, file: File) {
+    if (!selectedEventId) {
+      setError("Please select an event first.");
+      return;
+    }
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setError("Choose a JPG, PNG, WebP, or GIF image.");
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      setError("Image size must not exceed 5 MB.");
+      return;
+    }
+
+    setUploadingSectionId(sectionId);
+    setError("");
+    setSuccess("");
+
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const response = await fetch(
+        `/api/events/${encodeURIComponent(selectedEventId)}/landing-page/image`,
+        {
+          method: "POST",
+          credentials: "include",
+          body: formData,
+        },
+      );
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(result?.message || "Image upload failed.");
+      }
+
+      const imageUrl = result?.data?.imageUrl;
+
+      if (typeof imageUrl !== "string" || !imageUrl) {
+        throw new Error("The server did not return an image URL.");
+      }
+
+      updateContent(sectionId, "imageUrl", imageUrl);
+      setSuccess("Hero image uploaded. Save the landing page to keep the change.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to upload image.",
+      );
+    } finally {
+      setUploadingSectionId(null);
+    }
   }
 
   function moveSection(sectionId: string, direction: -1 | 1) {
@@ -495,14 +563,67 @@ export default function LandingPagesPage() {
     );
 
     switch (section.type) {
-      case "HERO":
+      case "HERO": {
+        const imageUrl = String(content.imageUrl ?? "");
+
         return (
           <>
             {textField("Main heading", "heading", "Your event title")}
             {textAreaField("Subheading", "subheading", "Describe your event")}
             {textField("Button text", "buttonText", "Register Now")}
+
+            <div className="sm:col-span-2">
+              <label className="mb-2 block text-sm font-medium text-slate-700">
+                Hero banner image
+              </label>
+
+              <p className="mb-3 text-xs text-slate-500">
+                Upload a JPG, PNG, WebP, or GIF image. Maximum size: 5 MB.
+              </p>
+
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                disabled={uploadingSectionId === section.id}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+
+                  if (file) {
+                    void uploadHeroImage(section.id, file);
+                  }
+
+                  event.target.value = "";
+                }}
+                className="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-violet-50 file:px-4 file:py-2 file:font-semibold file:text-violet-700 hover:file:bg-violet-100 disabled:opacity-50"
+              />
+
+              {uploadingSectionId === section.id && (
+                <p className="mt-2 text-sm text-violet-600">
+                  Uploading image...
+                </p>
+              )}
+
+              {imageUrl && (
+                <div className="mt-4 max-w-xl">
+                  <img
+                    src={imageUrl}
+                    alt="Hero banner preview"
+                    className="max-h-64 w-full rounded-xl border border-slate-200 object-cover"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => updateContent(section.id, "imageUrl", "")}
+                    className="mt-3 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                  >
+                    Remove image
+                  </button>
+                </div>
+              )}
+            </div>
           </>
         );
+      }
 
       case "ABOUT":
         return textAreaField(
@@ -652,7 +773,6 @@ export default function LandingPagesPage() {
             </p>
           ) : configuration ? (
             <div className="mt-6 space-y-8">
-              {/* Section editor */}
               <div>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -752,7 +872,6 @@ export default function LandingPagesPage() {
                   ))}
                 </div>
 
-                {/* Add section */}
                 <div className="mt-5 rounded-xl border border-dashed border-slate-300 p-4">
                   <h4 className="font-semibold text-slate-800">
                     Add a section
@@ -794,7 +913,6 @@ export default function LandingPagesPage() {
                 </div>
               </div>
 
-              {/* Theme editor */}
               <div className="border-t border-slate-200 pt-6">
                 <h3 className="font-semibold text-slate-800">
                   Theme & Appearance
@@ -880,7 +998,6 @@ export default function LandingPagesPage() {
                 </div>
               </div>
 
-              {/* Save */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
                 <p className="text-xs text-slate-500">
                   Remember to save your changes before leaving this page.
@@ -889,7 +1006,7 @@ export default function LandingPagesPage() {
                 <button
                   type="button"
                   onClick={saveConfiguration}
-                  disabled={saving}
+                  disabled={saving || uploadingSectionId !== null}
                   className="rounded-lg bg-violet-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {saving ? "Saving..." : "Save Landing Page"}
@@ -903,6 +1020,7 @@ export default function LandingPagesPage() {
           )}
         </div>
       )}
+
       {showPreview && configuration && selectedEvent && (
         <LandingPagePreview
           event={selectedEvent}

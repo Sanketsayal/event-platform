@@ -51,7 +51,9 @@ function getItems(value: unknown): string[] {
 
     if (item && typeof item === "object") {
       return Object.values(item as Record<string, unknown>)
-        .filter((value) => typeof value === "string" || typeof value === "number")
+        .filter(
+          (value) => typeof value === "string" || typeof value === "number",
+        )
         .join(" · ");
     }
 
@@ -67,7 +69,6 @@ function PreviewSectionContent({
   theme: PreviewTheme;
 }) {
   const content = section.content;
-
   const items = getItems(content.items);
 
   const headingClass = "text-2xl font-bold mb-5";
@@ -75,16 +76,29 @@ function PreviewSectionContent({
     "rounded-xl border border-black/10 bg-white/70 p-5 shadow-sm";
 
   switch (section.type) {
-    case "HERO":
+    case "HERO": {
+      const imageUrl = getText(content.imageUrl);
+
       return (
         <section
-          className="px-6 py-24 text-center"
+          className="relative isolate overflow-hidden px-6 py-24 text-center"
           style={{
             backgroundColor: theme.primaryColor,
             color: "#FFFFFF",
           }}
         >
-          <div className="mx-auto max-w-4xl">
+          {imageUrl && (
+            <>
+              <img
+                src={imageUrl}
+                alt=""
+                className="absolute inset-0 -z-20 h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 -z-10 bg-black/55" />
+            </>
+          )}
+
+          <div className="relative z-10 mx-auto max-w-4xl">
             <p className="mb-4 text-sm font-semibold uppercase tracking-widest opacity-80">
               {section.title}
             </p>
@@ -96,7 +110,7 @@ function PreviewSectionContent({
             <p className="mx-auto mt-6 max-w-2xl text-lg opacity-90">
               {getText(
                 content.subheading,
-                "An unforgettable experience awaits."
+                "An unforgettable experience awaits.",
               )}
             </p>
 
@@ -110,6 +124,7 @@ function PreviewSectionContent({
           </div>
         </section>
       );
+    }
 
     case "ABOUT":
       return (
@@ -117,7 +132,10 @@ function PreviewSectionContent({
           <div className="mx-auto max-w-4xl">
             <h2 className={headingClass}>{section.title}</h2>
             <p className="whitespace-pre-wrap text-lg leading-8 opacity-80">
-              {getText(content.description, "Event description will appear here.")}
+              {getText(
+                content.description,
+                "Event description will appear here.",
+              )}
             </p>
           </div>
         </section>
@@ -134,11 +152,16 @@ function PreviewSectionContent({
             <h2 className={headingClass}>{section.title}</h2>
 
             {items.length === 0 ? (
-              <p className="opacity-60">Content for this section has not been added yet.</p>
+              <p className="opacity-60">
+                Content for this section has not been added yet.
+              </p>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 {items.map((item, index) => (
-                  <div key={`${section.id}-${index}`} className={cardClass}>
+                  <div
+                    key={`${section.id}-${index}`}
+                    className={cardClass}
+                  >
                     <div className="flex items-start gap-3">
                       <span
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold"
@@ -220,7 +243,6 @@ export default function LandingPagePreview({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-100">
-      {/* Preview toolbar */}
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 shadow-sm">
         <div>
           <h2 className="font-semibold text-slate-900">
@@ -246,7 +268,6 @@ export default function LandingPagePreview({
         </div>
       </header>
 
-      {/* Landing page */}
       <main
         className="flex-1 overflow-y-auto"
         style={{
@@ -257,11 +278,10 @@ export default function LandingPagePreview({
       >
         {enabledSections.length === 0 ? (
           <div className="mx-auto max-w-3xl px-6 py-24 text-center">
-            <h2 className="text-2xl font-bold">
-              No enabled sections
-            </h2>
+            <h2 className="text-2xl font-bold">No enabled sections</h2>
             <p className="mt-3 opacity-70">
-              Enable at least one section in the editor to preview your landing page.
+              Enable at least one section in the editor to preview your landing
+              page.
             </p>
           </div>
         ) : (
@@ -282,9 +302,7 @@ export default function LandingPagePreview({
           }}
         >
           <p className="font-semibold">{event.title}</p>
-          <p className="mt-1 opacity-80">
-            Event landing page preview
-          </p>
+          <p className="mt-1 opacity-80">Event landing page preview</p>
         </footer>
       </main>
     </div>

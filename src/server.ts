@@ -1,5 +1,7 @@
+
 import express from "express";
 import cookieParser from "cookie-parser";
+import path from "node:path";
 
 import { prisma } from "./config/database";
 import { errorMiddleware } from "./middlewares/error.middleware";
@@ -12,54 +14,46 @@ import ticketCategoryRoutes from "./routes/ticket-category.routes";
 import registrationManagementRoutes from "./routes/registration-management.routes";
 
 const app = express();
-
 const PORT = 5000;
 
-// Global middleware
 app.use(express.json());
 app.use(cookieParser());
 
-// API routes
+// Publicly serve uploaded landing page images.
+app.use(
+  "/uploads",
+  express.static(path.resolve(process.cwd(), "uploads")),
+);
+
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/events", ticketCategoryRoutes);
-
-// Organization registration management (authentication required)
 app.use("/api/registrations", registrationManagementRoutes);
-
-// Public event and participant registration routes (no authentication)
 app.use("/api/public", publicRoutes);
 
-// Root endpoint
 app.get("/", (_req, res) => {
-  res.send("Event Platform API is running!");
+  res.status(200).json({
+    message: "Event Platform API is running",
+  });
 });
 
-// Database health check
 app.get("/health/db", async (_req, res) => {
   try {
-    const organizationCount = await prisma.organization.count();
+    await prisma.$queryRaw`SELECT 1`;
 
-    res.json({
-      status: "ok",
-      database: "connected",
-      organizationCount,
+    res.status(200).json({
+      message: "Database connection successful",
     });
-  } catch (error) {
-    console.error("Database health check failed:", error);
-
+  } catch {
     res.status(500).json({
-      status: "error",
-      database: "disconnected",
+      message: "Database connection failed",
     });
   }
 });
 
-// Centralized error handler
 app.use(errorMiddleware);
 
-// Start server
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });

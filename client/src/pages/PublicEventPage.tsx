@@ -1,4 +1,3 @@
-
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -138,9 +137,7 @@ function getItems(value: unknown): string[] {
     if (item && typeof item === "object") {
       return Object.values(item as Record<string, unknown>)
         .filter(
-          (value) =>
-            typeof value === "string" ||
-            typeof value === "number",
+          (value) => typeof value === "string" || typeof value === "number",
         )
         .join(" · ");
     }
@@ -152,9 +149,7 @@ function getItems(value: unknown): string[] {
 function getOptions(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
 
-  return value.filter(
-    (option): option is string => typeof option === "string",
-  );
+  return value.filter((option): option is string => typeof option === "string");
 }
 
 function formatEventDate(date: string, timezone: string): string {
@@ -189,16 +184,29 @@ function PublicSectionContent({
     "rounded-2xl border border-black/10 bg-white/70 p-6 shadow-sm";
 
   switch (section.type) {
-    case "HERO":
+    case "HERO": {
+      const imageUrl = getText(content.imageUrl);
+
       return (
         <section
-          className="px-6 py-24 text-center md:py-32"
+          className="relative isolate overflow-hidden px-6 py-24 text-center md:py-32"
           style={{
             backgroundColor: theme.primaryColor,
             color: "#FFFFFF",
           }}
         >
-          <div className="mx-auto max-w-5xl">
+          {imageUrl && (
+            <>
+              <img
+                src={imageUrl}
+                alt=""
+                className="absolute inset-0 -z-20 h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 -z-10 bg-black/55" />
+            </>
+          )}
+
+          <div className="relative z-10 mx-auto max-w-5xl">
             <p className="mb-5 text-sm font-semibold uppercase tracking-[0.2em] opacity-80">
               {section.title}
             </p>
@@ -230,6 +238,7 @@ function PublicSectionContent({
           </div>
         </section>
       );
+    }
 
     case "ABOUT":
       return (
@@ -264,10 +273,7 @@ function PublicSectionContent({
             ) : (
               <div className="grid gap-5 sm:grid-cols-2">
                 {items.map((item, index) => (
-                  <div
-                    key={`${section.id}-${index}`}
-                    className={cardClass}
-                  >
+                  <div key={`${section.id}-${index}`} className={cardClass}>
                     <div className="flex items-start gap-4">
                       <span
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold"
@@ -373,13 +379,15 @@ function RegistrationFieldInput({
           {label}
           <input
             className={inputClass}
-            type={{
-              TEXT: "text",
-              EMAIL: "email",
-              PHONE: "tel",
-              NUMBER: "number",
-              DATE: "date",
-            }[field.type]}
+            type={
+              {
+                TEXT: "text",
+                EMAIL: "email",
+                PHONE: "tel",
+                NUMBER: "number",
+                DATE: "date",
+              }[field.type]
+            }
             value={
               typeof value === "string" || typeof value === "number"
                 ? value
@@ -542,10 +550,9 @@ export default function PublicEventPage() {
           fetch(`/api/public/events/${encodeURIComponent(slug)}`, {
             signal: controller.signal,
           }),
-          fetch(
-            `/api/public/events/${encodeURIComponent(slug)}/registration`,
-            { signal: controller.signal },
-          ),
+          fetch(`/api/public/events/${encodeURIComponent(slug)}/registration`, {
+            signal: controller.signal,
+          }),
         ]);
 
         if (
@@ -570,9 +577,7 @@ export default function PublicEventPage() {
           return;
         }
 
-        setError(
-          err instanceof Error ? err.message : "Something went wrong.",
-        );
+        setError(err instanceof Error ? err.message : "Something went wrong.");
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -602,9 +607,7 @@ export default function PublicEventPage() {
     }));
   };
 
-  const handleRegistration = async (
-    event: FormEvent<HTMLFormElement>,
-  ) => {
+  const handleRegistration = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (
@@ -716,9 +719,7 @@ export default function PublicEventPage() {
   if (error || !event || !registrationDetails) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-6 text-center">
-        <h1 className="text-3xl font-bold text-slate-900">
-          Event unavailable
-        </h1>
+        <h1 className="text-3xl font-bold text-slate-900">Event unavailable</h1>
 
         <p className="mt-3 max-w-md text-slate-600">
           {error || "We couldn't find this event."}
@@ -852,7 +853,7 @@ export default function PublicEventPage() {
             <p className="mt-1 font-semibold">
               {event.isOnline
                 ? "Online Event"
-                : event.venue ?? "To be announced"}
+                : (event.venue ?? "To be announced")}
             </p>
           </div>
         </div>
