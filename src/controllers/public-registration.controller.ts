@@ -18,6 +18,10 @@ import {
   InvalidRegistrationAnswersError,
 } from "../services/public-registration.service";
 
+import {
+  sendRegistrationConfirmationEmail,
+} from "../services/email.service";
+
 export const submitPublicRegistrationController = async (
   req: Request,
   res: Response,
@@ -34,7 +38,7 @@ export const submitPublicRegistrationController = async (
     }
 
     const validation = submitPublicRegistrationSchema.safeParse(
-      req.body
+      req.body,
     );
 
     if (!validation.success) {
@@ -45,13 +49,21 @@ export const submitPublicRegistrationController = async (
       return;
     }
 
+    // The database transaction completes before email delivery begins.
     const registration = await submitPublicRegistration(
       slug,
       validation.data,
     );
 
+    const emailSent = await sendRegistrationConfirmationEmail(
+      registration,
+    );
+
     res.status(201).json({
-      message: "Registration completed successfully",
+      message: emailSent
+        ? "Registration completed successfully. Confirmation email sent."
+        : "Registration completed successfully, but confirmation email could not be sent.",
+      emailSent,
       data: registration,
     });
   } catch (error) {
