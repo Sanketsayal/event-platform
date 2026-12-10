@@ -575,19 +575,40 @@ export default function PublicEventPage() {
     }));
   };
 
+  
   const handleRegistration = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!slug || !registrationDetails) return;
 
     setRegistrationError("");
+
+    const fields = registrationDetails.registrationForm?.fields ?? [];
+
+    // Validate required checkbox groups before submitting.
+    const missingCheckboxField = fields.find((field) => {
+      if (field.type !== "CHECKBOX" || !field.required) {
+        return false;
+      }
+
+      const selected = answers[field.id];
+
+      return !Array.isArray(selected) || selected.length === 0;
+    });
+
+    if (missingCheckboxField) {
+      setRegistrationError(
+        `Please select at least one option for "${missingCheckboxField.label}".`,
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const fields = registrationDetails.registrationForm?.fields ?? [];
       const submittedAnswers: Record<string, unknown> = { ...answers };
 
-      // Reuse the participant details for matching form fields.
+      // Reuse participant details for matching form fields.
       for (const field of fields) {
         const normalizedLabel = field.label.trim().toLowerCase();
 
@@ -598,11 +619,17 @@ export default function PublicEventPage() {
           submittedAnswers[field.id] = fullName;
         }
 
-        if (normalizedLabel === "email" || normalizedLabel.includes("email address")) {
+        if (
+          normalizedLabel === "email" ||
+          normalizedLabel.includes("email address")
+        ) {
           submittedAnswers[field.id] = email;
         }
 
-        if (normalizedLabel === "phone" || normalizedLabel.includes("phone number")) {
+        if (
+          normalizedLabel === "phone" ||
+          normalizedLabel.includes("phone number")
+        ) {
           if (phone.trim()) {
             submittedAnswers[field.id] = phone;
           }
@@ -623,14 +650,14 @@ export default function PublicEventPage() {
             phone: phone.trim() || undefined,
             answers: submittedAnswers,
           }),
-        }
+        },
       );
 
       const responseBody = await response.json().catch(() => null);
 
       if (!response.ok) {
         throw new Error(
-          responseBody?.message || "Unable to complete your registration."
+          responseBody?.message || "Unable to complete your registration.",
         );
       }
 
@@ -639,12 +666,13 @@ export default function PublicEventPage() {
       setRegistrationError(
         err instanceof Error
           ? err.message
-          : "Something went wrong. Please try again."
+          : "Something went wrong. Please try again.",
       );
     } finally {
       setSubmitting(false);
     }
   };
+
 
   if (loading) {
     return (
