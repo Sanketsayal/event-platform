@@ -4,12 +4,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { Request, Response, NextFunction } from "express";
+import { v2 as cloudinary } from "cloudinary";
 
 import { getOrganizationEventById } from "../services/event.service";
 
-const detectImageExtension = (
-  buffer: Buffer,
-): string | null => {
+const detectImageExtension = (buffer: Buffer): string | null => {
   // JPEG
   if (
     buffer.length >= 3 &&
@@ -51,6 +50,64 @@ const detectImageExtension = (
   }
 
   return null;
+};
+
+const uploadToCloudinary = async (
+  buffer: Buffer,
+): Promise<string> => {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+
+  if (!cloudName || !apiKey || !apiSecret) {
+    throw new Error("Cloudinary credentials are not configured");
+  }
+
+  cloudinary.config({
+    cloud_name: cloudName,
+    api_key: apiKey,
+    api_secret: apiSecret,
+    secure: true,
+  });
+
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: "event-platform/landing-pages",
+        resource_type: "image",
+      },
+      (error, result) => {
+        if (error || !result) {
+          reject(error ?? new Error("Cloudinary upload failed"));
+          return;
+        }
+
+        resolve(result.secure_url);
+      },
+    );
+
+    uploadStream.end(buffer);
+  });
+};
+
+const saveLocally = async (
+  buffer: Buffer,
+  extension: string,
+): Promise<string> => {
+  const uploadDirectory = path.resolve(process.cwd(), "uploads");
+
+  await mkdir(uploadDirectory, {
+    recursive: true,
+  });
+
+  const filename = `${randomUUID()}${extension}`;
+  const filePath = path.join(uploadDirectory, filename);
+
+  await writeFile(filePath, buffer, {
+    flag: "wx",
+  });
+
+  return `/uploads/${filename}`;
 };
 
 export const uploadLandingPageImageController = async (
@@ -96,26 +153,43 @@ export const uploadLandingPageImageController = async (
       return;
     }
 
-    const uploadDirectory = path.resolve(
-      process.cwd(),
-      "uploads",
+    const hasCloudinaryCredentials = Boolean(
+      process.env.CLOUDINARY_CLOUD_NAME &&
+      process.env.CLOUDINARY_API_KEY &&
+      process.env.CLOUDINARY_API_SECRET,
     );
 
-    await mkdir(uploadDirectory, {
-      recursive: true,
-    });
+    const hasPartialCloudinaryCredentials = Boolean(
+      process.env.CLOUDINARY_CLOUD_NAME ||
+      process.env.CLOUDINARY_API_KEY ||
+      process.env.CLOUDINARY_API_SECRET,
+    );
 
-    const filename = `${randomUUID()}${extension}`;
-    const filePath = path.join(uploadDirectory, filename);
+    if (
+      hasPartialCloudinaryCredentials &&
+      !hasCloudinaryCredentials
+    ) {
+      throw new Error("Cloudinary configuration is incomplete");
+    }
 
-    await writeFile(filePath, req.file.buffer, {
-      flag: "wx",
-    });
+    let imageUrl: string;
+
+    if (hasCloudinaryCredentials) {
+      imageUrl = await uploadToCloudinary(req.file.buffer);
+    } else {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          "Cloudinary must be configured in production",
+        );
+      }
+
+      imageUrl = await saveLocally(req.file.buffer, extension);
+    }
 
     res.status(201).json({
       message: "Landing page image uploaded successfully",
       data: {
-        imageUrl: `/uploads/${filename}`,
+        imageUrl,
       },
     });
   } catch (error) {

@@ -1,11 +1,20 @@
-
 node_modules/
+
+# Environment secrets
 .env
+.env.*
+!.env.example
+
+# Build output
 dist/
+client/dist/
 generated/
 src/generated/
+
+# Local uploads
 uploads/
 
+# Editor and AI tool configuration
 .agents/
 .claude/
 .cursor/
