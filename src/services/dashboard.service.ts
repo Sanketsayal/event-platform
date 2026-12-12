@@ -1,10 +1,7 @@
-
 import { prisma } from "../config/database";
 
 // Get organization details and dashboard statistics
-export const getDashboardOverview = async (
-  organizationId: string
-) => {
+export const getDashboardOverview = async (organizationId: string) => {
   const [
     organization,
     totalEvents,
@@ -70,9 +67,7 @@ export const getDashboardOverview = async (
 };
 
 // Get all events belonging to an organization
-export const getOrganizationEvents = async (
-  organizationId: string
-) => {
+export const getOrganizationEvents = async (organizationId: string) => {
   return prisma.event.findMany({
     where: {
       organizationId,
@@ -106,9 +101,7 @@ export const getOrganizationEvents = async (
 };
 
 // Get recent registrations across an organization's events
-export const getRecentRegistrations = async (
-  organizationId: string
-) => {
+export const getRecentRegistrations = async (organizationId: string) => {
   return prisma.registration.findMany({
     where: {
       event: {
@@ -141,17 +134,11 @@ export const getRecentRegistrations = async (
 };
 
 // Get registration analytics for an organization
-export const getDashboardAnalytics = async (
-  organizationId: string
-) => {
+export const getDashboardAnalytics = async (organizationId: string) => {
   // Calculate the start of the current UTC day.
   const today = new Date();
   const todayStart = new Date(
-    Date.UTC(
-      today.getUTCFullYear(),
-      today.getUTCMonth(),
-      today.getUTCDate()
-    )
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
   );
 
   // Include today and the previous six days.
@@ -190,6 +177,7 @@ export const getDashboardAnalytics = async (
         id: true,
         title: true,
         status: true,
+        maxRegistrations: true,
         ticketCategories: {
           select: {
             capacity: true,
@@ -226,14 +214,18 @@ export const getDashboardAnalytics = async (
     }),
   ]);
 
-  const totalRegistrations =
-    confirmedRegistrations + cancelledRegistrations;
+  const totalRegistrations = confirmedRegistrations + cancelledRegistrations;
 
   const eventPerformance = events.map((event) => {
-    const capacity = event.ticketCategories.reduce(
+    const categoryCapacity = event.ticketCategories.reduce(
       (total, category) => total + category.capacity,
-      0
+      0,
     );
+
+    const capacity =
+      event.maxRegistrations === null
+        ? categoryCapacity
+        : Math.min(event.maxRegistrations, categoryCapacity);
 
     const confirmedCount = event._count.registrations;
 
@@ -253,36 +245,29 @@ export const getDashboardAnalytics = async (
 
   const totalCapacity = eventPerformance.reduce(
     (total, event) => total + event.capacity,
-    0
+    0,
   );
 
   // Initialize all seven days so days without registrations show zero.
-  const registrationTrend = Array.from(
-    { length: 7 },
-    (_, index) => {
-      const date = new Date(trendStartDate);
-      date.setUTCDate(date.getUTCDate() + index);
+  const registrationTrend = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(trendStartDate);
+    date.setUTCDate(date.getUTCDate() + index);
 
-      return {
-        date: date.toISOString().slice(0, 10),
-        label: date.toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          timeZone: "UTC",
-        }),
-        registrations: 0,
-      };
-    }
-  );
+    return {
+      date: date.toISOString().slice(0, 10),
+      label: date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        timeZone: "UTC",
+      }),
+      registrations: 0,
+    };
+  });
 
-  const trendByDate = new Map(
-    registrationTrend.map((day) => [day.date, day])
-  );
+  const trendByDate = new Map(registrationTrend.map((day) => [day.date, day]));
 
   for (const registration of recentRegistrations) {
-    const date = registration.registeredAt
-      .toISOString()
-      .slice(0, 10);
+    const date = registration.registeredAt.toISOString().slice(0, 10);
 
     const day = trendByDate.get(date);
 
@@ -297,18 +282,10 @@ export const getDashboardAnalytics = async (
       confirmedRegistrations,
       cancelledRegistrations,
       totalCapacity,
-      remainingCapacity: Math.max(
-        totalCapacity - confirmedRegistrations,
-        0
-      ),
+      remainingCapacity: Math.max(totalCapacity - confirmedRegistrations, 0),
       utilizationPercentage:
         totalCapacity > 0
-          ? Number(
-              (
-                (confirmedRegistrations / totalCapacity) *
-                100
-              ).toFixed(1)
-            )
+          ? Number(((confirmedRegistrations / totalCapacity) * 100).toFixed(1))
           : 0,
     },
     registrationTrend,
