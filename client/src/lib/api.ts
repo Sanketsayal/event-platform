@@ -11,21 +11,28 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const { body, headers, ...requestOptions } = options;
 
+  const isFormData = body instanceof FormData;
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...requestOptions,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...headers,
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body:
+      body === undefined
+        ? undefined
+        : isFormData
+          ? body
+          : JSON.stringify(body),
   });
 
   const result = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const fieldErrors = result?.errors?.fieldErrors ??
-      result?.errors;
+    const fieldErrors =
+      result?.errors?.fieldErrors ?? result?.errors;
 
     const firstFieldError = fieldErrors
       ? Object.values(fieldErrors).flat().find(

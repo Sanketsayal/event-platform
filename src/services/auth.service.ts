@@ -115,6 +115,7 @@ export const loginUser = async (input: LoginInput) => {
           id: true,
           name: true,
           slug: true,
+          logoUrl: true,
         },
       },
     },

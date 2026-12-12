@@ -107,6 +107,7 @@ export const getMe = async (
             id: true,
             name: true,
             slug: true,
+            logoUrl: true,
           },
         },
       },

@@ -17,6 +17,7 @@ import PublicEventPage from "./pages/PublicEventPage";
 import RegistrationFormPage from "./pages/RegistrationFormPage";
 import TicketCategoriesPage from "./pages/TicketCategoriesPage";
 import RegistrationsPage from "./pages/RegistrationsPage";
+import SettingsPage from "./pages/SettingsPage";
 
 const navigation = [
   { label: "Overview", path: "/dashboard", icon: "▦", end: true },
@@ -129,19 +130,6 @@ function DashboardLayout() {
   );
 }
 
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <div className="mx-auto max-w-7xl">
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-        {title}
-      </h1>
-      <p className="mt-2 text-sm text-slate-500">
-        This section will be implemented in an upcoming development milestone.
-      </p>
-    </div>
-  );
-}
-
 function AppRoutes() {
   return (
     <Routes>
@@ -164,10 +152,7 @@ function AppRoutes() {
             path="events/:eventId/ticket-categories"
             element={<TicketCategoriesPage />}
           />
-          <Route
-            path="settings"
-            element={<PlaceholderPage title="Settings" />}
-          />
+          <Route path="settings" element={<SettingsPage />} />
         </Route>
       </Route>
 

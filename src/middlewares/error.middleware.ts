@@ -1,4 +1,3 @@
-
 import type { Request, Response, NextFunction } from "express";
 
 export const errorMiddleware = (
@@ -25,8 +24,10 @@ export const errorMiddleware = (
   }
 
   if (
-    error.message ===
-    "Only JPG, PNG, WebP, and GIF images are allowed"
+    [
+      "Only JPG, PNG, WebP, and GIF images are allowed",
+      "Only JPG, PNG, and WebP images are allowed",
+    ].includes(error.message)
   ) {
     res.status(400).json({
       message: error.message,

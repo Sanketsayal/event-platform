@@ -13,6 +13,7 @@ import eventRoutes from "./routes/event.routes";
 import publicRoutes from "./routes/public.routes";
 import ticketCategoryRoutes from "./routes/ticket-category.routes";
 import registrationManagementRoutes from "./routes/registration-management.routes";
+import organizationRoutes from "./routes/organization.routes";
 
 const app = express();
 
@@ -41,6 +42,7 @@ app.use("/api/events", eventRoutes);
 app.use("/api/events", ticketCategoryRoutes);
 app.use("/api/registrations", registrationManagementRoutes);
 app.use("/api/public", publicRoutes);
+app.use("/api/organization", organizationRoutes);
 
 // Database health check
 app.get("/health/db", async (_req, res) => {
