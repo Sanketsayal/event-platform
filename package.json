@@ -1,4 +1,3 @@
-
 {
   "name": "event-platform",
   "version": "1.0.0",
@@ -10,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate --config prisma7.config.ts",
     "prisma:migrate:deploy": "prisma migrate deploy --config prisma7.config.ts",
-    "build:client": "npm --prefix client ci && npm --prefix client run build",
+    "build:client": "npm --prefix client ci --include=dev && npm --prefix client run build",
     "build": "npm run prisma:generate && npm run typecheck && npm run build:client"
   },
   "dependencies": {
