@@ -46,6 +46,7 @@ export const createEvent = async (
       maxRegistrations: data.maxRegistrations ?? null,
       registrationOpensAt: data.registrationOpensAt ?? null,
       registrationClosesAt: data.registrationClosesAt ?? null,
+      registrationsEnabled: data.registrationsEnabled,
       status: "DRAFT",
     },
     select: {
@@ -61,6 +62,7 @@ export const createEvent = async (
       maxRegistrations: true,
       registrationOpensAt: true,
       registrationClosesAt: true,
+      registrationsEnabled: true,
       status: true,
       createdAt: true,
     },
@@ -95,6 +97,7 @@ export const getOrganizationEvents = async (
         maxRegistrations: true,
         registrationOpensAt: true,
         registrationClosesAt: true,
+        registrationsEnabled: true,
         status: true,
         createdAt: true,
         _count: {
@@ -128,7 +131,7 @@ export const getOrganizationEvents = async (
   };
 };
 
-// Get one event belonging to an organization
+// Get one event belonging to the organization
 export const getOrganizationEventById = async (
   organizationId: string,
   eventId: string
@@ -151,6 +154,7 @@ export const getOrganizationEventById = async (
       maxRegistrations: true,
       registrationOpensAt: true,
       registrationClosesAt: true,
+      registrationsEnabled: true,
       status: true,
       createdAt: true,
       updatedAt: true,
@@ -279,6 +283,7 @@ export const updateOrganizationEvent = async (
         maxRegistrations: true,
         registrationOpensAt: true,
         registrationClosesAt: true,
+        registrationsEnabled: true,
         status: true,
         updatedAt: true,
       },

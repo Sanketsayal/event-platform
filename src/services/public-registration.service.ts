@@ -200,6 +200,7 @@ export const submitPublicRegistration = async (
         maxRegistrations: true,
         registrationOpensAt: true,
         registrationClosesAt: true,
+        registrationsEnabled: true,
         registrationForm: {
           select: {
             fields: {
@@ -221,6 +222,11 @@ export const submitPublicRegistration = async (
 
     if (!event) {
       throw new PublicRegistrationNotFoundError();
+    }
+
+    // Manual organizer control takes precedence over scheduled settings.
+    if (!event.registrationsEnabled) {
+      throw new RegistrationClosedError();
     }
 
     const now = new Date();

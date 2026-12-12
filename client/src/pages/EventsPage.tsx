@@ -1,5 +1,5 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { apiRequest } from "../lib/api";
 import { Link } from "react-router-dom";
 
@@ -18,6 +18,7 @@ interface EventItem {
   maxRegistrations: number | null;
   registrationOpensAt: string | null;
   registrationClosesAt: string | null;
+  registrationsEnabled: boolean;
   status: EventStatus;
   createdAt: string;
 }
@@ -49,6 +50,7 @@ interface EventForm {
   maxRegistrations: string;
   registrationOpensAt: string;
   registrationClosesAt: string;
+  registrationsEnabled: boolean;
 }
 
 const emptyForm: EventForm = {
@@ -62,6 +64,7 @@ const emptyForm: EventForm = {
   maxRegistrations: "",
   registrationOpensAt: "",
   registrationClosesAt: "",
+  registrationsEnabled: true,
 };
 
 function toDateTimeLocal(value: string | null) {
@@ -86,9 +89,236 @@ function StatusBadge({ status }: { status: EventStatus }) {
   };
 
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}>
+    <span
+      className={`rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
+    >
       {status}
     </span>
+  );
+}
+
+interface EventActionsMenuProps {
+  event: EventItem;
+  publishingId: string | null;
+  registrationToggleId: string | null;
+  onPublishToggle: (event: EventItem) => void;
+  onRegistrationToggle: (event: EventItem) => void;
+  onEdit: (event: EventItem) => void;
+  onDelete: (event: EventItem) => void;
+}
+
+function EventActionsMenu({
+  event,
+  publishingId,
+  registrationToggleId,
+  onPublishToggle,
+  onRegistrationToggle,
+  onEdit,
+  onDelete,
+}: EventActionsMenuProps) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({
+    top: 0,
+    left: 0,
+  });
+
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+  }, []);
+
+  function toggleMenu() {
+    if (open) {
+      closeMenu();
+      return;
+    }
+
+    const rect = buttonRef.current?.getBoundingClientRect();
+
+    if (!rect) return;
+
+    const menuWidth = 224;
+    const estimatedMenuHeight = 380;
+    const spaceBelow = window.innerHeight - rect.bottom;
+
+    const top =
+      spaceBelow >= estimatedMenuHeight + 8
+        ? rect.bottom + 8
+        : Math.max(8, rect.top - estimatedMenuHeight - 8);
+
+    const left = Math.max(
+      8,
+      Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8),
+    );
+
+    setPosition({ top, left });
+    setOpen(true);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+
+    function handleOutsideClick(event: PointerEvent) {
+      const target = event.target as Node;
+
+      if (
+        !buttonRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
+      ) {
+        closeMenu();
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") closeMenu();
+    }
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    window.addEventListener("resize", closeMenu);
+    window.addEventListener("scroll", closeMenu, true);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+      window.removeEventListener("resize", closeMenu);
+      window.removeEventListener("scroll", closeMenu, true);
+    };
+  }, [open, closeMenu]);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={`Actions for ${event.title}`}
+        aria-expanded={open}
+        onClick={toggleMenu}
+        className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+      >
+        <span className="text-lg leading-none">⋮</span>
+      </button>
+
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              position: "fixed",
+              top: position.top,
+              left: position.left,
+            }}
+            className="z-[9999] w-56 max-h-[calc(100vh-16px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-2xl"
+          >
+            {event.status === "PUBLISHED" && (
+              <>
+                <Link
+                  to={`/events/${event.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={closeMenu}
+                  className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  View Public Page
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    void onRegistrationToggle(event);
+                  }}
+                  disabled={registrationToggleId !== null}
+                  className={`block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-slate-100 disabled:opacity-50 ${
+                    event.registrationsEnabled
+                      ? "text-red-600"
+                      : "text-green-700"
+                  }`}
+                >
+                  {registrationToggleId === event.id
+                    ? "Updating registrations..."
+                    : event.registrationsEnabled
+                      ? "Close Registrations"
+                      : "Reopen Registrations"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    void onPublishToggle(event);
+                  }}
+                  disabled={publishingId !== null}
+                  className="block w-full rounded-md px-3 py-2 text-left text-sm text-amber-700 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  {publishingId === event.id
+                    ? "Unpublishing..."
+                    : "Unpublish Event"}
+                </button>
+              </>
+            )}
+
+            {event.status === "DRAFT" && (
+              <button
+                type="button"
+                onClick={() => {
+                  closeMenu();
+                  void onPublishToggle(event);
+                }}
+                disabled={publishingId !== null}
+                className="block w-full rounded-md px-3 py-2 text-left text-sm text-green-700 hover:bg-slate-100 disabled:opacity-50"
+              >
+                {publishingId === event.id ? "Publishing..." : "Publish Event"}
+              </button>
+            )}
+
+            <div className="my-1 border-t border-slate-100" />
+
+            <Link
+              to={`/dashboard/events/${event.id}/registration-form`}
+              onClick={closeMenu}
+              className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+            >
+              Registration Form
+            </Link>
+
+            <Link
+              to={`/dashboard/events/${event.id}/ticket-categories`}
+              onClick={closeMenu}
+              className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-100"
+            >
+              Ticket Categories
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => {
+                closeMenu();
+                void onEdit(event);
+              }}
+              className="block w-full rounded-md px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+            >
+              Edit Event
+            </button>
+
+            <div className="my-1 border-t border-slate-100" />
+
+            <button
+              type="button"
+              onClick={() => {
+                closeMenu();
+                void onDelete(event);
+              }}
+              className="block w-full rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+            >
+              Delete Event
+            </button>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
@@ -97,6 +327,9 @@ export default function EventsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [registrationToggleId, setRegistrationToggleId] = useState<
+    string | null
+  >(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -149,6 +382,7 @@ export default function EventsPage() {
         maxRegistrations: item.maxRegistrations?.toString() ?? "",
         registrationOpensAt: toDateTimeLocal(item.registrationOpensAt),
         registrationClosesAt: toDateTimeLocal(item.registrationClosesAt),
+        registrationsEnabled: item.registrationsEnabled,
       });
       setShowForm(true);
     } catch (err) {
@@ -158,7 +392,7 @@ export default function EventsPage() {
 
   function updateField<K extends keyof EventForm>(
     field: K,
-    value: EventForm[K]
+    value: EventForm[K],
   ) {
     setForm((current) => ({ ...current, [field]: value }));
   }
@@ -214,7 +448,7 @@ export default function EventsPage() {
     const confirmed = window.confirm(
       action === "publish"
         ? `Publish "${event.title}"? Its public event page will become accessible.`
-        : `Unpublish "${event.title}"? Its public event page will no longer be publicly accessible.`
+        : `Unpublish "${event.title}"? Its public event page will no longer be publicly accessible.`,
     );
 
     if (!confirmed) return;
@@ -226,11 +460,49 @@ export default function EventsPage() {
     try {
       const response = await apiRequest<{ message?: string }>(
         `/events/${event.id}/${action}`,
-        { method: "POST" }
+        { method: "POST" },
       );
 
+      setSuccess(response.message || `Event ${actionLabel}ed successfully.`);
+
+      await loadEvents();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : `Unable to ${actionLabel} event.`,
+      );
+    } finally {
+      setPublishingId(null);
+    }
+  }
+
+  async function handleRegistrationToggle(event: EventItem) {
+    const nextEnabled = !event.registrationsEnabled;
+    const action = nextEnabled ? "reopen" : "close";
+
+    const confirmed = window.confirm(
+      nextEnabled
+        ? `Reopen registrations for "${event.title}"? Participants will be able to register again if the event is within its registration window and has available capacity.`
+        : `Close registrations for "${event.title}"? New participants will no longer be able to register.`,
+    );
+
+    if (!confirmed) return;
+
+    setRegistrationToggleId(event.id);
+    setError("");
+    setSuccess("");
+
+    try {
+      await apiRequest(`/events/${event.id}`, {
+        method: "PATCH",
+        body: {
+          registrationsEnabled: nextEnabled,
+        },
+      });
+
       setSuccess(
-        response.message || `Event ${actionLabel}ed successfully.`
+        nextEnabled
+          ? "Registrations reopened successfully."
+          : "Registrations closed successfully.",
       );
 
       await loadEvents();
@@ -238,16 +510,16 @@ export default function EventsPage() {
       setError(
         err instanceof Error
           ? err.message
-          : `Unable to ${actionLabel} event.`
+          : `Unable to ${action} registrations.`,
       );
     } finally {
-      setPublishingId(null);
+      setRegistrationToggleId(null);
     }
   }
 
   async function handleDelete(event: EventItem) {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${event.title}"?`
+      `Are you sure you want to delete "${event.title}"?`,
     );
 
     if (!confirmed) return;
@@ -397,10 +669,30 @@ export default function EventsPage() {
                 Registration settings
               </h3>
               <p className="mt-1 text-sm text-slate-500">
-                Configure when participants can register and the overall event
-                capacity. Leave fields blank when you don't need a limit or schedule.
+                Configure registration availability, schedule, and overall event
+                capacity.
               </p>
             </div>
+
+            <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3">
+              <input
+                type="checkbox"
+                checked={form.registrationsEnabled}
+                onChange={(e) =>
+                  updateField("registrationsEnabled", e.target.checked)
+                }
+                className="mt-1 h-4 w-4 accent-violet-600"
+              />
+              <span>
+                <span className="block text-sm font-medium text-slate-800">
+                  Accept registrations
+                </span>
+                <span className="mt-1 block text-xs text-slate-500">
+                  Turn this off to prevent new participants from registering.
+                  You can change this setting later.
+                </span>
+              </span>
+            </label>
 
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700">
@@ -411,7 +703,9 @@ export default function EventsPage() {
                 min={1}
                 step={1}
                 value={form.maxRegistrations}
-                onChange={(e) => updateField("maxRegistrations", e.target.value)}
+                onChange={(e) =>
+                  updateField("maxRegistrations", e.target.value)
+                }
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
                 placeholder="Leave blank for unlimited"
               />
@@ -500,7 +794,7 @@ export default function EventsPage() {
         </form>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-6 py-4">
           <h2 className="font-semibold text-slate-900">All Events</h2>
           <p className="mt-1 text-sm text-slate-500">
@@ -531,6 +825,7 @@ export default function EventsPage() {
                   <th className="px-6 py-3 text-right">Actions</th>
                 </tr>
               </thead>
+
               <tbody className="divide-y divide-slate-100">
                 {events.map((event) => (
                   <tr key={event.id} className="hover:bg-slate-50">
@@ -556,71 +851,34 @@ export default function EventsPage() {
                     </td>
 
                     <td className="px-6 py-4">
-                      <StatusBadge status={event.status} />
+                      <div className="flex flex-col items-start gap-2">
+                        <StatusBadge status={event.status} />
+
+                        {event.status === "PUBLISHED" && (
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                              event.registrationsEnabled
+                                ? "bg-green-50 text-green-700"
+                                : "bg-red-50 text-red-700"
+                            }`}
+                          >
+                            Registrations{" "}
+                            {event.registrationsEnabled ? "Open" : "Closed"}
+                          </span>
+                        )}
+                      </div>
                     </td>
 
-                    <td className="whitespace-nowrap px-6 py-4 text-right">
-                      <div className="flex flex-wrap items-center justify-end gap-3">
-                        {event.status === "PUBLISHED" ? (
-                          <>
-                            <Link
-                              to={`/events/${event.slug}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="font-medium text-green-700 hover:text-green-900"
-                            >
-                              View Public Page
-                            </Link>
-                            <button
-                              onClick={() => void handlePublishToggle(event)}
-                              disabled={publishingId !== null}
-                              className="font-medium text-amber-700 hover:text-amber-900 disabled:opacity-50"
-                            >
-                              {publishingId === event.id
-                                ? "Unpublishing..."
-                                : "Unpublish"}
-                            </button>
-                          </>
-                        ) : event.status === "DRAFT" ? (
-                          <button
-                            onClick={() => void handlePublishToggle(event)}
-                            disabled={publishingId !== null}
-                            className="font-medium text-green-700 hover:text-green-900 disabled:opacity-50"
-                          >
-                            {publishingId === event.id
-                              ? "Publishing..."
-                              : "Publish"}
-                          </button>
-                        ) : null}
-
-                        <Link
-                          to={`/dashboard/events/${event.id}/registration-form`}
-                          className="font-medium text-violet-700 hover:text-violet-900"
-                        >
-                          Registration Form
-                        </Link>
-
-                        <Link
-                          to={`/dashboard/events/${event.id}/ticket-categories`}
-                          className="font-medium text-violet-700 hover:text-violet-900"
-                        >
-                          Ticket Categories
-                        </Link>
-
-                        <button
-                          onClick={() => void openEditForm(event)}
-                          className="font-medium text-violet-700 hover:text-violet-900"
-                        >
-                          Edit
-                        </button>
-
-                        <button
-                          onClick={() => void handleDelete(event)}
-                          className="font-medium text-red-600 hover:text-red-800"
-                        >
-                          Delete
-                        </button>
-                      </div>
+                    <td className="px-6 py-4 text-right">
+                      <EventActionsMenu
+                        event={event}
+                        publishingId={publishingId}
+                        registrationToggleId={registrationToggleId}
+                        onPublishToggle={handlePublishToggle}
+                        onRegistrationToggle={handleRegistrationToggle}
+                        onEdit={openEditForm}
+                        onDelete={handleDelete}
+                      />
                     </td>
                   </tr>
                 ))}

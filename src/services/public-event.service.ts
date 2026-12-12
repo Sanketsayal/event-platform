@@ -57,6 +57,7 @@ export const getPublicRegistrationDetailsBySlug = async (
       maxRegistrations: true,
       registrationOpensAt: true,
       registrationClosesAt: true,
+      registrationsEnabled: true,
       registrationForm: {
         select: {
           title: true,
@@ -125,11 +126,16 @@ export const getPublicRegistrationDetailsBySlug = async (
     eventRegistered >= event.maxRegistrations;
 
   const registrationIsOpen =
-    !hasNotOpened && !hasClosed && !eventIsFull;
+    event.registrationsEnabled &&
+    !hasNotOpened &&
+    !hasClosed &&
+    !eventIsFull;
 
   let registrationMessage: string | null = null;
 
-  if (hasNotOpened) {
+  if (!event.registrationsEnabled) {
+    registrationMessage = "Registration is currently closed by the organizer";
+  } else if (hasNotOpened) {
     registrationMessage = "Registration has not opened yet";
   } else if (hasClosed) {
     registrationMessage = "Registration is closed";

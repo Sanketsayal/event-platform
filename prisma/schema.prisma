@@ -62,6 +62,7 @@ model Event {
   maxRegistrations    Int?
   registrationOpensAt DateTime?
   registrationClosesAt DateTime?
+  registrationsEnabled Boolean @default(true)
 
   venue            String?
   isOnline         Boolean           @default(false)

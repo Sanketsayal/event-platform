@@ -1,3 +1,4 @@
+
 import { z } from "zod";
 
 const optionalDate = z.union([z.null(), z.coerce.date()]);
@@ -16,6 +17,7 @@ const registrationFields = {
   maxRegistrations: z.number().int().positive().nullable().optional(),
   registrationOpensAt: optionalDate.optional(),
   registrationClosesAt: optionalDate.optional(),
+  registrationsEnabled: z.boolean().optional(),
 };
 
 function validateRegistrationWindow(
@@ -42,6 +44,7 @@ export const createEventSchema = z
   .object({
     ...eventFields,
     ...registrationFields,
+    registrationsEnabled: z.boolean().default(true),
     timezone: eventFields.timezone.default("Asia/Kolkata"),
     venue: z.string().trim().max(255).optional(),
     isOnline: z.boolean().default(false),
