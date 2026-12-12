@@ -96,6 +96,7 @@ export default function EventsPage() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -157,7 +158,7 @@ export default function EventsPage() {
 
   function updateField<K extends keyof EventForm>(
     field: K,
-    value: EventForm[K],
+    value: EventForm[K]
   ) {
     setForm((current) => ({ ...current, [field]: value }));
   }
@@ -206,9 +207,47 @@ export default function EventsPage() {
     }
   }
 
+  async function handlePublishToggle(event: EventItem) {
+    const action = event.status === "PUBLISHED" ? "unpublish" : "publish";
+    const actionLabel = action === "publish" ? "publish" : "unpublish";
+
+    const confirmed = window.confirm(
+      action === "publish"
+        ? `Publish "${event.title}"? Its public event page will become accessible.`
+        : `Unpublish "${event.title}"? Its public event page will no longer be publicly accessible.`
+    );
+
+    if (!confirmed) return;
+
+    setPublishingId(event.id);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await apiRequest<{ message?: string }>(
+        `/events/${event.id}/${action}`,
+        { method: "POST" }
+      );
+
+      setSuccess(
+        response.message || `Event ${actionLabel}ed successfully.`
+      );
+
+      await loadEvents();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Unable to ${actionLabel} event.`
+      );
+    } finally {
+      setPublishingId(null);
+    }
+  }
+
   async function handleDelete(event: EventItem) {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${event.title}"?`,
+      `Are you sure you want to delete "${event.title}"?`
     );
 
     if (!confirmed) return;
@@ -503,6 +542,7 @@ export default function EventsPage() {
                         {event.slug}
                       </p>
                     </td>
+
                     <td className="whitespace-nowrap px-6 py-4 text-slate-600">
                       {new Date(event.startDate).toLocaleDateString("en-IN", {
                         day: "2-digit",
@@ -510,37 +550,77 @@ export default function EventsPage() {
                         year: "numeric",
                       })}
                     </td>
+
                     <td className="px-6 py-4 text-slate-600">
                       {event.isOnline ? "Online" : event.venue || "—"}
                     </td>
+
                     <td className="px-6 py-4">
                       <StatusBadge status={event.status} />
                     </td>
+
                     <td className="whitespace-nowrap px-6 py-4 text-right">
-                      <Link
-                        to={`/dashboard/events/${event.id}/registration-form`}
-                        className="mr-3 font-medium text-violet-700 hover:text-violet-900"
-                      >
-                        Registration Form
-                      </Link>
-                      <Link
-                        to={`/dashboard/events/${event.id}/ticket-categories`}
-                        className="mr-3 font-medium text-violet-700 hover:text-violet-900"
-                      >
-                        Ticket Categories
-                      </Link>
-                      <button
-                        onClick={() => void openEditForm(event)}
-                        className="mr-3 font-medium text-violet-700 hover:text-violet-900"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => void handleDelete(event)}
-                        className="font-medium text-red-600 hover:text-red-800"
-                      >
-                        Delete
-                      </button>
+                      <div className="flex flex-wrap items-center justify-end gap-3">
+                        {event.status === "PUBLISHED" ? (
+                          <>
+                            <Link
+                              to={`/events/${event.slug}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-medium text-green-700 hover:text-green-900"
+                            >
+                              View Public Page
+                            </Link>
+                            <button
+                              onClick={() => void handlePublishToggle(event)}
+                              disabled={publishingId !== null}
+                              className="font-medium text-amber-700 hover:text-amber-900 disabled:opacity-50"
+                            >
+                              {publishingId === event.id
+                                ? "Unpublishing..."
+                                : "Unpublish"}
+                            </button>
+                          </>
+                        ) : event.status === "DRAFT" ? (
+                          <button
+                            onClick={() => void handlePublishToggle(event)}
+                            disabled={publishingId !== null}
+                            className="font-medium text-green-700 hover:text-green-900 disabled:opacity-50"
+                          >
+                            {publishingId === event.id
+                              ? "Publishing..."
+                              : "Publish"}
+                          </button>
+                        ) : null}
+
+                        <Link
+                          to={`/dashboard/events/${event.id}/registration-form`}
+                          className="font-medium text-violet-700 hover:text-violet-900"
+                        >
+                          Registration Form
+                        </Link>
+
+                        <Link
+                          to={`/dashboard/events/${event.id}/ticket-categories`}
+                          className="font-medium text-violet-700 hover:text-violet-900"
+                        >
+                          Ticket Categories
+                        </Link>
+
+                        <button
+                          onClick={() => void openEditForm(event)}
+                          className="font-medium text-violet-700 hover:text-violet-900"
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          onClick={() => void handleDelete(event)}
+                          className="font-medium text-red-600 hover:text-red-800"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
