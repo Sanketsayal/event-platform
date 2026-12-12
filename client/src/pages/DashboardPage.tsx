@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../lib/api";
@@ -70,6 +69,21 @@ interface DashboardAnalytics {
     capacity: number;
     remainingCapacity: number;
     utilizationPercentage: number;
+  }[];
+  monthlyTrend: {
+    date: string;
+    label: string;
+    registrations: number;
+  }[];
+  periodComparison: {
+    currentPeriodRegistrations: number;
+    previousPeriodRegistrations: number;
+    growthPercentage: number | null;
+  };
+  topPerformingEvents: {
+    eventId: string;
+    title: string;
+    registrations: number;
   }[];
 }
 
@@ -152,7 +166,7 @@ export default function DashboardPage() {
         apiRequest<{ data: DashboardOverview }>("/dashboard/overview"),
         apiRequest<{ data: DashboardEvent[] }>("/dashboard/events"),
         apiRequest<{ data: DashboardRegistration[] }>(
-          "/dashboard/recent-registrations"
+          "/dashboard/recent-registrations",
         ),
         apiRequest<{ data: DashboardAnalytics }>("/dashboard/analytics"),
       ]);
@@ -165,9 +179,7 @@ export default function DashboardPage() {
       });
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load dashboard data."
+        err instanceof Error ? err.message : "Unable to load dashboard data.",
       );
     } finally {
       setLoading(false);
@@ -205,10 +217,8 @@ export default function DashboardPage() {
   ];
 
   const maxTrendRegistrations = Math.max(
-    ...(analytics?.registrationTrend.map(
-      (day) => day.registrations
-    ) ?? [0]),
-    1
+    ...(analytics?.registrationTrend.map((day) => day.registrations) ?? [0]),
+    1,
   );
 
   return (
@@ -296,19 +306,23 @@ export default function DashboardPage() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <AnalyticsStatCard
             label="Total Registrations"
-            value={loading ? "-" : analytics?.summary.totalRegistrations ?? 0}
+            value={loading ? "-" : (analytics?.summary.totalRegistrations ?? 0)}
             description="Confirmed and cancelled"
           />
 
           <AnalyticsStatCard
             label="Confirmed"
-            value={loading ? "-" : analytics?.summary.confirmedRegistrations ?? 0}
+            value={
+              loading ? "-" : (analytics?.summary.confirmedRegistrations ?? 0)
+            }
             description="Active participants"
           />
 
           <AnalyticsStatCard
             label="Cancelled"
-            value={loading ? "-" : analytics?.summary.cancelledRegistrations ?? 0}
+            value={
+              loading ? "-" : (analytics?.summary.cancelledRegistrations ?? 0)
+            }
             description="Cancelled registrations"
           />
 
@@ -346,8 +360,7 @@ export default function DashboardPage() {
         ) : (
           <div className="mt-8 flex h-52 items-end justify-around gap-3 border-b border-slate-200 px-2">
             {analytics.registrationTrend.map((day) => {
-              const height =
-                (day.registrations / maxTrendRegistrations) * 100;
+              const height = (day.registrations / maxTrendRegistrations) * 100;
 
               return (
                 <div
@@ -378,6 +391,180 @@ export default function DashboardPage() {
         )}
       </section>
 
+      {/* 30-day registration insights */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            30-Day Registration Insights
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Track registration growth and identify your best-performing events.
+          </p>
+        </div>
+
+        {/* Period comparison */}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm font-medium text-slate-500">
+              Current 30 Days
+            </p>
+            <p className="mt-3 text-3xl font-bold text-slate-900">
+              {loading
+                ? "-"
+                : (analytics?.periodComparison.currentPeriodRegistrations ?? 0)}
+            </p>
+            <p className="mt-2 text-xs text-slate-400">
+              Confirmed registrations
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm font-medium text-slate-500">
+              Previous 30 Days
+            </p>
+            <p className="mt-3 text-3xl font-bold text-slate-900">
+              {loading
+                ? "-"
+                : (analytics?.periodComparison.previousPeriodRegistrations ??
+                  0)}
+            </p>
+            <p className="mt-2 text-xs text-slate-400">
+              Confirmed registrations
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-sm font-medium text-slate-500">
+              Registration Growth
+            </p>
+            <p className="mt-3 text-3xl font-bold text-slate-900">
+              {loading
+                ? "-"
+                : analytics?.periodComparison.growthPercentage === null
+                  ? "New"
+                  : `${analytics?.periodComparison.growthPercentage ?? 0}%`}
+            </p>
+            <p className="mt-2 text-xs text-slate-400">
+              Compared with the previous 30 days
+            </p>
+          </div>
+        </div>
+
+        {/* 30-day trend */}
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">
+              Daily Registration Trend
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Confirmed registrations over the last 30 calendar days.
+            </p>
+          </div>
+
+          {loading ? (
+            <p className="py-10 text-center text-sm text-slate-500">
+              Loading 30-day trend...
+            </p>
+          ) : !analytics || analytics.monthlyTrend.length === 0 ? (
+            <p className="py-10 text-center text-sm text-slate-500">
+              No registration trend data available.
+            </p>
+          ) : (
+            <>
+              <div className="mt-8 flex h-56 items-end gap-1 overflow-x-auto border-b border-slate-200 px-1">
+                {analytics.monthlyTrend.map((day) => {
+                  const maxRegistrations = Math.max(
+                    ...analytics.monthlyTrend.map((item) => item.registrations),
+                    1,
+                  );
+                  const height = (day.registrations / maxRegistrations) * 100;
+
+                  return (
+                    <div
+                      key={day.date}
+                      className="flex h-full min-w-3 flex-1 flex-col items-center justify-end gap-2"
+                      title={`${day.label}: ${day.registrations} registrations`}
+                    >
+                      <div className="flex h-40 w-full items-end justify-center">
+                        <div
+                          className="w-full rounded-t-sm bg-violet-500 transition-all"
+                          style={{
+                            height: `${Math.max(
+                              height,
+                              day.registrations > 0 ? 4 : 0,
+                            )}%`,
+                          }}
+                        />
+                      </div>
+
+                      {(day.date.endsWith("-01") ||
+                        day.date.endsWith("-05") ||
+                        day.date.endsWith("-10") ||
+                        day.date.endsWith("-15") ||
+                        day.date.endsWith("-20") ||
+                        day.date.endsWith("-25") ||
+                        day.date.endsWith("-30")) && (
+                        <span className="whitespace-nowrap text-[9px] text-slate-500">
+                          {day.label}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-xs text-slate-400">
+                Hover over a bar to see its date and registration count.
+              </p>
+            </>
+          )}
+        </div>
+
+        {/* Top performing events */}
+        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">
+              Top Performing Events
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Events ranked by confirmed registrations in the last 30 days.
+            </p>
+          </div>
+
+          {loading ? (
+            <p className="py-8 text-sm text-slate-500">Loading top events...</p>
+          ) : !analytics || analytics.topPerformingEvents.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500">
+              No confirmed registrations in the last 30 days.
+            </p>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {analytics.topPerformingEvents.map((event, index) => (
+                <div
+                  key={event.eventId}
+                  className="flex items-center justify-between gap-4"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-sm font-semibold text-violet-700">
+                      {index + 1}
+                    </span>
+                    <p className="truncate text-sm font-medium text-slate-800">
+                      {event.title}
+                    </p>
+                  </div>
+
+                  <span className="shrink-0 text-sm font-semibold text-slate-700">
+                    {event.registrations}{" "}
+                    {event.registrations === 1
+                      ? "registration"
+                      : "registrations"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Ticket capacity overview */}
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
@@ -392,9 +579,7 @@ export default function DashboardPage() {
         </div>
 
         {loading ? (
-          <p className="py-8 text-sm text-slate-500">
-            Loading capacity...
-          </p>
+          <p className="py-8 text-sm text-slate-500">Loading capacity...</p>
         ) : (
           <>
             <div className="mt-6 grid gap-4 sm:grid-cols-3">
@@ -426,15 +611,15 @@ export default function DashboardPage() {
                 style={{
                   width: `${Math.min(
                     analytics?.summary.utilizationPercentage ?? 0,
-                    100
+                    100,
                   )}%`,
                 }}
               />
             </div>
 
             <p className="mt-2 text-xs text-slate-500">
-              {analytics?.summary.utilizationPercentage ?? 0}% of total
-              ticket capacity is currently utilized.
+              {analytics?.summary.utilizationPercentage ?? 0}% of total ticket
+              capacity is currently utilized.
             </p>
           </>
         )}
@@ -507,7 +692,7 @@ export default function DashboardPage() {
                           style={{
                             width: `${Math.min(
                               event.utilizationPercentage,
-                              100
+                              100,
                             )}%`,
                           }}
                         />
